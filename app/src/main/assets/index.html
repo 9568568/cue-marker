@@ -121,13 +121,15 @@ label{color:#bbb;font-size:14px}
       <select id="qlcType"><option value="sequence">Sequence（绑空Scene）</option><option value="chaser">Chaser（每步空Scene）</option></select>
     </label>
     <div class="row" style="margin-top:10px"><button id="qxwBtn" class="primary">下载 QLC+ 工程 (.qxw)</button></div>
-    <p class="small">每个标记一步，持续时间=到下一标记的间隔（最后一步5秒）。在 QLC+ 打开后到 Show Manager / Functions 里给每步填灯光值。下载文件保存在手机 Download 目录。</p>
+    <button class="foldHead" style="font-size:13px;font-weight:400;color:#999;padding:4px 0 0" onclick="toggleFold('qxwHelp',this)">说明<span class="arrow">▶</span></button>
+    <p class="small hidden" id="qxwHelp">每个标记一步，持续时间=到下一标记的间隔（最后一步5秒）。在 QLC+ 打开后到 Show Manager / Functions 里给每步填灯光值。下载文件保存在手机 Download 目录。</p>
     <hr style="border-color:#333;margin:16px 0">
     <label>小蝴蝶 FQ512 渐变时间：
       <select id="shwFade"><option value="0">0秒（硬切）</option><option value="10" selected>0.1秒</option><option value="50">0.5秒</option><option value="100">1秒</option></select>
     </label>
     <div class="row" style="margin-top:10px"><button id="shwBtn" class="primary">下载小蝴蝶工程 (.shw)</button></div>
-    <p class="small">每个标记一个场景，停留时间=到下一标记的间隔（最后一步5秒）；第一个标记不在0秒时，前面自动加一个黑场场景保持与歌曲同步。标记可多选分区（如分区1+3），同一时间点的多个标记导出时合并为同一场景；设了颜色的标记会按「分区通道映射」把颜色写进所有选中分区的通道；未设颜色的场景通道全为0，在小蝴蝶 FQ512 软件打开后逐场填灯光值。</p>
+    <button class="foldHead" style="font-size:13px;font-weight:400;color:#999;padding:4px 0 0" onclick="toggleFold('shwHelp',this)">说明<span class="arrow">▶</span></button>
+    <p class="small hidden" id="shwHelp">每个标记一个场景，停留时间=到下一标记的间隔（最后一步5秒）；第一个标记不在0秒时，前面自动加一个黑场场景保持与歌曲同步。标记可多选分区（如分区1+3），同一时间点的多个标记导出时合并为同一场景；设了颜色的标记会按「分区通道映射」把颜色写进所有选中分区的通道；未设颜色的场景通道全为0，在小蝴蝶 FQ512 软件打开后逐场填灯光值。</p>
   </div>
 </div>
 <button id="markBtn" class="hidden" disabled>打 点</button>
