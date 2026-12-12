@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>打点标记</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#111;color:#eee;font-family:system-ui,sans-serif;padding-bottom:150px}
+header{padding:14px 16px 6px;display:flex;align-items:center;gap:10px}
+h1{font-size:20px;margin:0;flex:1}
+button{background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:10px;padding:10px 14px;font-size:15px}
+button:active{background:#3a3a3a}
+button.primary{background:#f5a623;color:#111;border-color:#f5a623;font-weight:700}
+button.danger{color:#ff7b72}
+input[type=text]{background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:10px;padding:11px;font-size:16px;width:100%}
+.card{background:#1a1a1a;border:1px solid #333;border-radius:14px;margin:12px;padding:14px}
+.proj{display:flex;align-items:center;gap:10px;padding:14px;border:1px solid #333;border-radius:12px;margin:10px 12px;background:#1a1a1a}
+.proj .name{flex:1;font-size:17px}
+.proj .meta{color:#999;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex-shrink:0}
+.grow{flex:1;min-width:0}
+#timecode{font-family:ui-monospace,monospace;font-size:44px;text-align:center;letter-spacing:2px;margin:8px 0}
+#dur{text-align:center;color:#999;font-family:ui-monospace,monospace}
+input[type=range]{width:100%;height:36px;accent-color:#f5a623}
+select{background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:10px;padding:10px;font-size:15px}
+.marker{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;border:1px solid #333;border-radius:12px;margin:8px 12px;background:#1a1a1a}
+.marker.active{border-color:#f5a623;background:#2a2110}
+.marker .t{font-family:ui-monospace,monospace;font-size:19px;color:#f5a623;background:none;border:none;padding:4px 6px}
+.marker .gap{color:#999;font-size:13px;font-family:ui-monospace,monospace}
+.marker .note{flex:1 1 100%;order:5}
+.marker button{padding:7px 10px;font-size:14px}
+#markBtn{position:fixed;left:12px;right:12px;bottom:14px;height:128px;font-size:34px;font-weight:800;background:#f5a623;color:#111;border:none;border-radius:20px;z-index:10}
+#markBtn:disabled{background:#444;color:#888}
+#markBtn.flash{background:#fff}
+.hidden{display:none!important}
+textarea{width:100%;background:#111;color:#ccc;border:1px solid #333;border-radius:10px;padding:10px;font-family:ui-monospace,monospace;font-size:13px}
+label{color:#bbb;font-size:14px}
+.small{color:#999;font-size:13px;line-height:1.6}
+.swatch{width:34px;height:34px;border-radius:9px;border:2px solid #555;padding:0;flex-shrink:0}
+.palette{flex:1 1 100%;order:6;display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
+.chip{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;padding:2px;font-size:12px;color:#ccc}
+.chip i{width:36px;height:36px;border-radius:10px;border:2px solid #555;display:block}
+.chip.sel i{border-color:#f5a623;box-shadow:0 0 0 2px #f5a623}
+.zoneSel{padding:7px;font-size:14px}
+.zrow{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.zrow input[type=number]{width:76px;background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:8px;padding:9px;font-size:15px}
+.zrow select{padding:8px}
+</style>
+</head>
+<body>
+<div id="listView">
+  <header><h1>🎯 打点标记</h1></header>
+  <div class="card">
+    <div class="row"><input type="text" id="newName" class="grow" placeholder="歌名，如：开场曲"><button class="primary" id="newBtn">新建</button></div>
+  </div>
+  <div id="projList"></div>
+  <p class="small" style="margin:12px">用法：新建项目 → 导入歌曲 → 播放中听到节点按底部大按钮打点 → 写备注 → 导出清单或 QLC+ 工程。数据保存在手机本地。</p>
+</div>
+
+<div id="editView" class="hidden">
+  <header><button id="backBtn">← 返回</button><h1 id="editTitle"></h1></header>
+  <div class="card">
+    <div class="row">
+      <label for="fileInput" style="flex:1"><button class="primary" style="width:100%" onclick="document.getElementById('fileInput').click()">导入歌曲</button></label>
+      <input type="file" id="fileInput" accept="audio/*" class="hidden">
+    </div>
+    <div id="songName" class="small" style="margin-top:8px">未导入歌曲（标记数据已保存，换歌文件不影响）</div>
+    <div id="timecode">00:00.00</div>
+    <div id="dur">/ 00:00.00</div>
+    <input type="range" id="seek" min="0" max="1000" value="0">
+    <div class="row" style="justify-content:center">
+      <button id="back10">⏪10s</button>
+      <button id="playBtn" class="primary" style="min-width:110px">▶ 播放</button>
+      <button id="fwd10">10s⏩</button>
+      <select id="rate"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+    </div>
+  </div>
+  <div id="markerList"></div>
+  <div class="card">
+    <h3 style="margin:0 0 6px">分区通道映射</h3>
+    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占3通道（RGB），灯具不同就改起始通道和顺序。</p>
+    <div id="zoneSettings"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 10px">导出</h3>
+    <textarea id="exportText" rows="6" readonly></textarea>
+    <div class="row" style="flex-wrap:wrap;margin-top:10px">
+      <button id="copyBtn">复制清单</button>
+      <button id="txtBtn">下载 TXT</button>
+      <button id="csvBtn">下载 CSV</button>
+    </div>
+    <hr style="border-color:#333;margin:16px 0">
+    <label>QLC+ 导出类型：
+      <select id="qlcType"><option value="sequence">Sequence（绑空Scene）</option><option value="chaser">Chaser（每步空Scene）</option></select>
+    </label>
+    <div class="row" style="margin-top:10px"><button id="qxwBtn" class="primary">下载 QLC+ 工程 (.qxw)</button></div>
+    <p class="small">每个标记一步，持续时间=到下一标记的间隔（最后一步5秒）。在 QLC+ 打开后到 Show Manager / Functions 里给每步填灯光值。下载文件保存在手机 Download 目录。</p>
+    <hr style="border-color:#333;margin:16px 0">
+    <label>小蝴蝶 FQ512 渐变时间：
+      <select id="shwFade"><option value="0">0秒（硬切）</option><option value="10" selected>0.1秒</option><option value="50">0.5秒</option><option value="100">1秒</option></select>
+    </label>
+    <div class="row" style="margin-top:10px"><button id="shwBtn" class="primary">下载小蝴蝶工程 (.shw)</button></div>
+    <p class="small">每个标记一个场景，停留时间=到下一标记的间隔（最后一步5秒）；第一个标记不在0秒时，前面自动加一个黑场场景保持与歌曲同步。设了颜色的标记会按「分区通道映射」把颜色写进通道；未设颜色的场景通道全为0，在小蝴蝶 FQ512 软件打开后逐场填灯光值。</p>
+  </div>
+</div>
+<button id="markBtn" class="hidden" disabled>打 点</button>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+"use strict";
+var LS_KEY="cueMarkerProjectsV1";
+var projects=load(); var curId=null;
+var audio=document.getElementById("audio");
+function load(){try{return JSON.parse(localStorage.getItem(LS_KEY))||[]}catch(e){return[]}}
+function save(){localStorage.setItem(LS_KEY,JSON.stringify(projects))}
+function cur(){return projects.find(function(p){return p.id===curId})}
+function fmt(s){if(!isFinite(s)||s<0)s=0;var m=Math.floor(s/60),sec=s-m*60;return (m<10?"0":"")+m+":"+(sec<10?"0":"")+sec.toFixed(2)}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function sorted(p){return p.markers.slice().sort(function(a,b){return a.time-b.time})}
+var COLORS=[
+ {k:"red",n:"红",hex:"#ff2a2a",rgb:[255,0,0]},
+ {k:"green",n:"绿",hex:"#22dd44",rgb:[0,255,0]},
+ {k:"blue",n:"蓝",hex:"#2266ff",rgb:[0,0,255]},
+ {k:"yellow",n:"黄",hex:"#ffee22",rgb:[255,255,0]},
+ {k:"purple",n:"紫",hex:"#ff22ff",rgb:[255,0,255]},
+ {k:"cyan",n:"青",hex:"#22eeee",rgb:[0,255,255]},
+ {k:"white",n:"白",hex:"#ffffff",rgb:[255,255,255]},
+ {k:"orange",n:"橙",hex:"#ff8000",rgb:[255,128,0]},
+ {k:"pink",n:"粉",hex:"#ff69b4",rgb:[255,105,180]},
+ {k:"off",n:"关灯",hex:"#000000",rgb:[0,0,0]}
+];
+function colorOf(k){return COLORS.find(function(c){return c.k===k})||null}
+function zoneName(z){return !z?"全部":"分区"+z}
+function markerTag(m){var c=colorOf(m.color);return (c?c.n:"")+(c?"·":"")+zoneName(m.zone||0)}
+function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*3,order:"RGB"});return z}
+function normZones(p){
+  if(!Array.isArray(p.zones)||p.zones.length!==8)p.zones=defaultZones();
+  p.zones.forEach(function(z,i){
+    if(typeof z.on!=="boolean")z.on=i<4;
+    z.start=Math.min(510,Math.max(1,parseInt(z.start,10)||(1+i*3)));
+    if(["RGB","RBG","GRB","GBR","BRG","BGR"].indexOf(z.order)<0)z.order="RGB";
+  });
+  return p.zones;
+}
+function renderZoneSettings(){
+  var p=cur();if(!p)return;normZones(p);
+  var el=document.getElementById("zoneSettings");el.innerHTML="";
+  p.zones.forEach(function(z,i){
+    var d=document.createElement("div");d.className="zrow";
+    var cb=document.createElement("input");cb.type="checkbox";cb.checked=z.on;cb.style.width="22px";cb.style.height="22px";
+    cb.onchange=function(){z.on=cb.checked;save()};
+    var lab=document.createElement("span");lab.textContent="分区"+(i+1);
+    var st=document.createElement("input");st.type="number";st.min="1";st.max="510";st.value=z.start;
+    st.onchange=function(){z.start=Math.min(510,Math.max(1,parseInt(st.value,10)||1));st.value=z.start;save()};
+    var sel=document.createElement("select");
+    ["RGB","RBG","GRB","GBR","BRG","BGR"].forEach(function(o){var op=document.createElement("option");op.value=o;op.textContent=o;if(o===z.order)op.selected=true;sel.appendChild(op)});
+    sel.onchange=function(){z.order=sel.value;save()};
+    d.appendChild(cb);d.appendChild(lab);
+    var t1=document.createElement("span");t1.className="small";t1.textContent="起始通道";d.appendChild(t1);
+    d.appendChild(st);d.appendChild(sel);el.appendChild(d);
+  });
+}
+
+function renderList(){
+  var el=document.getElementById("projList");el.innerHTML="";
+  if(!projects.length){el.innerHTML='<p class="small" style="margin:12px">还没有项目，先新建一个。</p>';return}
+  projects.forEach(function(p){
+    var d=document.createElement("div");d.className="proj";
+    d.innerHTML='<div class="grow"><div class="name">'+esc(p.name)+'</div><div class="meta">'+p.markers.length+' 个标记</div></div>';
+    var open=document.createElement("button");open.textContent="打开";open.className="primary";
+    open.onclick=function(){openProject(p.id)};
+    var del=document.createElement("button");del.textContent="删除";del.className="danger";
+    del.onclick=function(){if(del.dataset.c){projects=projects.filter(function(x){return x.id!==p.id});save();renderList()}else{del.dataset.c="1";del.textContent="确认删除？";setTimeout(function(){del.dataset.c="";del.textContent="删除"},3000)}};
+    d.appendChild(open);d.appendChild(del);el.appendChild(d);
+  });
+}
+document.getElementById("newBtn").onclick=function(){
+  var n=document.getElementById("newName").value.trim()||"未命名歌曲";
+  var p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,markers:[],zones:defaultZones()};
+  projects.unshift(p);save();document.getElementById("newName").value="";openProject(p.id);
+};
+function openProject(id){
+  curId=id;var p=cur();
+  document.getElementById("listView").classList.add("hidden");
+  document.getElementById("editView").classList.remove("hidden");
+  document.getElementById("markBtn").classList.remove("hidden");
+  document.getElementById("editTitle").textContent=p.name;
+  normZones(p);renderZoneSettings();
+  renderMarkers();
+}
+document.getElementById("backBtn").onclick=function(){
+  audio.pause();curId=null;
+  document.getElementById("editView").classList.add("hidden");
+  document.getElementById("markBtn").classList.add("hidden");
+  document.getElementById("listView").classList.remove("hidden");
+  renderList();
+};
+document.getElementById("fileInput").onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  if(audio.src)URL.revokeObjectURL(audio.src);
+  audio.src=URL.createObjectURL(f);
+  document.getElementById("songName").textContent="🎵 "+f.name;
+  document.getElementById("markBtn").disabled=false;
+};
+var playBtn=document.getElementById("playBtn");
+playBtn.onclick=function(){if(!audio.src)return;if(audio.paused)audio.play();else audio.pause()};
+audio.onplay=function(){playBtn.textContent="⏸ 暂停"};
+audio.onpause=function(){playBtn.textContent="▶ 播放"};
+document.getElementById("back10").onclick=function(){audio.currentTime=Math.max(0,audio.currentTime-10)};
+document.getElementById("fwd10").onclick=function(){audio.currentTime=Math.min(audio.duration||0,audio.currentTime+10)};
+document.getElementById("rate").onchange=function(e){audio.playbackRate=parseFloat(e.target.value)};
+var seek=document.getElementById("seek"),seeking=false;
+seek.oninput=function(){seeking=true;if(audio.duration)document.getElementById("timecode").textContent=fmt(seek.value/1000*audio.duration)};
+seek.onchange=function(){if(audio.duration)audio.currentTime=seek.value/1000*audio.duration;seeking=false};
+function tick(){
+  if(audio.duration){
+    if(!seeking){document.getElementById("timecode").textContent=fmt(audio.currentTime);seek.value=audio.currentTime/audio.duration*1000}
+    document.getElementById("dur").textContent="/ "+fmt(audio.duration);
+    highlight();
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+function highlight(){
+  var p=cur();if(!p)return;var ms=sorted(p),act=-1;
+  ms.forEach(function(m,i){if(audio.currentTime>=m.time)act=i});
+  document.querySelectorAll(".marker").forEach(function(el,i){el.classList.toggle("active",i===act)});
+}
+var markBtn=document.getElementById("markBtn");
+markBtn.onclick=function(){
+  var p=cur();if(!p||!audio.src)return;
+  p.markers.push({time:Math.round(audio.currentTime*100)/100,note:"",color:"",zone:0});
+  save();renderMarkers();
+  if(navigator.vibrate)navigator.vibrate(60);
+  markBtn.classList.add("flash");setTimeout(function(){markBtn.classList.remove("flash")},150);
+};
+function renderMarkers(){
+  var p=cur();if(!p)return;var ms=sorted(p);
+  var el=document.getElementById("markerList");el.innerHTML="";
+  if(!ms.length)el.innerHTML='<p class="small" style="margin:12px">暂无标记。导入歌曲播放后按底部「打点」。</p>';
+  ms.forEach(function(m,i){
+    var gap=i===0?m.time:m.time-ms[i-1].time;
+    var d=document.createElement("div");d.className="marker";
+    var t=document.createElement("button");t.className="t";t.textContent=(i+1)+". "+fmt(m.time);
+    t.onclick=function(){if(audio.src){audio.currentTime=m.time;audio.play()}};
+    var g=document.createElement("span");g.className="gap";g.textContent="+"+gap.toFixed(2)+"s";
+    d.appendChild(t);d.appendChild(g);
+    [["-1s",-1],["-0.1",-0.1],["+0.1",0.1],["+1s",1]].forEach(function(pair){
+      var b=document.createElement("button");b.textContent=pair[0];
+      b.onclick=function(){m.time=Math.max(0,Math.round((m.time+pair[1])*100)/100);save();renderMarkers()};
+      d.appendChild(b);
+    });
+    var del=document.createElement("button");del.textContent="删除";del.className="danger";
+    del.onclick=function(){if(del.dataset.c){p.markers=p.markers.filter(function(x){return x!==m});save();renderMarkers()}else{del.dataset.c="1";del.textContent="确认？";setTimeout(function(){del.dataset.c="";del.textContent="删除"},3000)}};
+    d.appendChild(del);
+    var c0=colorOf(m.color);
+    var sw=document.createElement("button");sw.className="swatch";sw.title=c0?c0.n:"未设颜色";
+    sw.style.background=c0?c0.hex:"repeating-linear-gradient(45deg,#333 0 6px,#1a1a1a 6px 12px)";
+    var pal=document.createElement("div");pal.className="palette hidden";
+    [{k:"",n:"无",hex:"transparent"}].concat(COLORS).forEach(function(c){
+      var chip=document.createElement("button");chip.className="chip"+((m.color||"")===c.k?" sel":"");
+      chip.innerHTML='<i style="background:'+(c.k?c.hex:"repeating-linear-gradient(45deg,#333 0 6px,#1a1a1a 6px 12px)")+'"></i>'+c.n;
+      chip.onclick=function(){m.color=c.k;save();renderMarkers()};
+      pal.appendChild(chip);
+    });
+    sw.onclick=function(){pal.classList.toggle("hidden")};
+    d.appendChild(sw);
+    var zsel=document.createElement("select");zsel.className="zoneSel";
+    for(var zi=0;zi<=8;zi++){var op=document.createElement("option");op.value=zi;op.textContent=zoneName(zi);if((m.zone||0)===zi)op.selected=true;zsel.appendChild(op)}
+    zsel.onchange=function(){m.zone=parseInt(zsel.value,10);save();updateExport()};
+    d.appendChild(zsel);
+    d.appendChild(pal);
+    var note=document.createElement("input");note.type="text";note.className="note";note.placeholder="备注，如：分区1变红";note.value=m.note||"";
+    note.onchange=function(){m.note=note.value;save();updateExport()};
+    d.appendChild(note);
+    el.appendChild(d);
+  });
+  updateExport();
+}
+function exportLines(){
+  var p=cur();if(!p)return[];
+  return sorted(p).map(function(m,i){var c=colorOf(m.color);return (i+1)+"\t"+fmt(m.time)+"\t"+m.time.toFixed(2)+"s\t"+(c?c.n:"")+"\t"+zoneName(m.zone||0)+"\t"+(m.note||"")});
+}
+function updateExport(){
+  var p=cur();if(!p)return;
+  document.getElementById("exportText").value=p.name+"\n序号\t时间\t秒数\t颜色\t分区\t备注\n"+exportLines().join("\n");
+}
+function download(name,content,mime){
+  if(window.AndroidBridge&&window.AndroidBridge.saveFile){window.AndroidBridge.saveFile(name,content);return}
+  var blob=new Blob([content],{type:mime||"text/plain;charset=utf-8"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+}
+function safeName(s){return s.replace(/[\\/:*?"<>|]/g,"_")||"cue"}
+document.getElementById("copyBtn").onclick=function(){
+  var txt=document.getElementById("exportText").value;
+  function done(){alert("已复制")}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback()})}
+  else fallback();
+  function fallback(){var ta=document.getElementById("exportText");ta.select();try{document.execCommand("copy");done()}catch(e){alert("复制失败，请长按文本手动复制")}}
+};
+document.getElementById("txtBtn").onclick=function(){download(safeName(cur().name)+"-打点.txt",document.getElementById("exportText").value)};
+document.getElementById("csvBtn").onclick=function(){
+  var p=cur();var rows=["序号,时间,秒数,颜色,分区,备注"].concat(sorted(p).map(function(m,i){
+    var c=colorOf(m.color);
+    return (i+1)+","+fmt(m.time)+","+m.time.toFixed(2)+","+(c?c.n:"")+","+zoneName(m.zone||0)+',"'+String(m.note||"").replace(/"/g,'""')+'"';
+  }));
+  download(safeName(p.name)+"-打点.csv","﻿"+rows.join("\n"),"text/csv;charset=utf-8");
+};
+/* ---------- QLC+ .qxw 生成 ---------- */
+function buildQxw(p,type){
+  var ms=sorted(p);
+  var holds=ms.map(function(m,i){return i<ms.length-1?Math.max(10,Math.round((ms[i+1].time-m.time)*1000)):5000});
+  var startMs=ms.length?Math.round(ms[0].time*1000):0;
+  var id=0;function nid(){return id++}
+  var sceneIds=[],funcXml="",showFuncId;
+  if(type==="sequence"){
+    var sceneId=nid();sceneIds=[sceneId];
+    funcXml+='  <Function ID="'+sceneId+'" Type="Scene" Name="'+esc(p.name)+' 场景">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n  </Function>\n';
+    showFuncId=nid();
+    funcXml+='  <Function ID="'+showFuncId+'" Type="Sequence" Name="'+esc(p.name)+' 打点Sequence" BoundScene="'+sceneId+'">\n';
+    funcXml+='   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n   <Direction>Forward</Direction>\n   <RunOrder>SingleShot</RunOrder>\n   <SpeedModes FadeIn="Common" FadeOut="Common" Duration="PerStep"/>\n';
+    ms.forEach(function(m,i){
+      funcXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0" Values="0" Note="'+esc(fmt(m.time)+" "+markerTag(m)+" "+(m.note||""))+'"/>\n';
+    });
+    funcXml+='  </Function>\n';
+  }else{
+    showFuncId=nid();
+    var stepsXml="";
+    ms.forEach(function(m,i){
+      var sid=nid();sceneIds.push(sid);
+      funcXml+='  <Function ID="'+sid+'" Type="Scene" Name="'+esc((m.note||("Cue "+(i+1)))+" "+markerTag(m)+" "+fmt(m.time))+'">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n  </Function>\n';
+      stepsXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0">'+sid+'</Step>\n';
+    });
+    funcXml+='  <Function ID="'+showFuncId+'" Type="Chaser" Name="'+esc(p.name)+' 打点Chaser">\n';
+    funcXml+='   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n   <Direction>Forward</Direction>\n   <RunOrder>SingleShot</RunOrder>\n   <SpeedModes FadeIn="Common" FadeOut="Common" Duration="PerStep"/>\n';
+    funcXml+=stepsXml+'  </Function>\n';
+  }
+  var showId=nid(),trackId=nid();
+  var totalMs=holds.reduce(function(a,b){return a+b},0);
+  var xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n<Workspace xmlns="http://www.qlcplus.org/Workspace" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.qlcplus.org/Workspace Workspace.xsd" CurrentWindow="ShowManager">\n';
+  xml+=' <Creator>\n  <Name>Q Light Controller Plus</Name>\n  <Version>4.12.7</Version>\n  <Author>打点标记工具</Author>\n </Creator>\n';
+  xml+=' <Engine>\n  <InputOutputMap>\n   <Universe Name="Universe 1" ID="0">\n    <InputPatch Universe="0" Input="0" Plugin="None" InputPatch="0"/>\n    <OutputPatch Universe="0" Output="0" Plugin="None"/>\n    <FeedbackPatch Universe="0" Output="0" Plugin="None"/>\n   </Universe>\n  </InputOutputMap>\n  <ChannelsGroups/>\n  <FixtureDefinitionCache/>\n  <FixtureGroup ID="0">\n   <Name/>\n   <Size X="0" Y="0"/>\n  </FixtureGroup>\n';
+  xml+=funcXml;
+  xml+='  <Function ID="'+showId+'" Type="Show" Name="'+esc(p.name)+' Show">\n';
+  xml+='   <TimeDivision Type="Time" BPM="120"/>\n';
+  xml+='   <Track ID="0" Name="打点轨道" SceneID="4294967295" isMute="0">\n';
+  xml+='    <ShowFunction ID="'+showFuncId+'" StartTime="'+startMs+'" Duration="'+totalMs+'"/>\n';
+  xml+='   </Track>\n  </Function>\n </Engine>\n';
+  xml+=' <VirtualConsole>\n  <Frame Caption="">\n  </Frame>\n  <Properties>\n   <Size Width="1920" Height="1080"/>\n   <GrandMaster ChannelMode="Intensity" ValueMode="Reduce" SliderMode="Normal"/>\n  </Properties>\n </VirtualConsole>\n <SimpleDesk>\n  <Engine/>\n </SimpleDesk>\n</Workspace>\n';
+  return xml;
+}
+document.getElementById("qxwBtn").onclick=function(){
+  var p=cur();if(!p||!p.markers.length){alert("还没有标记，先打点");return}
+  var type=document.getElementById("qlcType").value;
+  download(safeName(p.name)+"-"+type+".qxw",buildQxw(p,type),"application/xml");
+};
+/* ---------- 小蝴蝶 FQ512 .shw 生成（逆向自 V3.3.4.0 示例文件） ---------- */
+function sceneChannels(p,m){
+  var ch=new Uint8Array(512);
+  var c=colorOf(m&&m.color);if(!c)return ch;
+  var zones=normZones(p);
+  var targets=(m.zone>=1&&m.zone<=8)?[m.zone-1]:zones.map(function(z,i){return z.on?i:-1}).filter(function(i){return i>=0});
+  targets.forEach(function(zi){
+    var z=zones[zi];if(!z)return;
+    for(var j=0;j<3;j++){
+      var comp=z.order[j]; // R/G/B
+      var val=c.rgb[comp==="R"?0:comp==="G"?1:2];
+      var idx=(z.start-1)+j;
+      if(idx>=0&&idx<512)ch[idx]=val;
+    }
+  });
+  return ch;
+}
+function buildShw(p,fadeCs){
+  var ms=sorted(p);
+  var scenes=[]; // {fadeCs, holdCs, ch}
+  if(ms.length&&ms[0].time>0.05)scenes.push({fadeCs:0,holdCs:Math.round(ms[0].time*100),ch:new Uint8Array(512)});
+  ms.forEach(function(m,i){
+    var hold=i<ms.length-1?ms[i+1].time-m.time:5;
+    scenes.push({fadeCs:fadeCs,holdCs:Math.max(0,Math.round(hold*100)),ch:sceneChannels(p,m)});
+  });
+  var cnt=scenes.length;
+  var recLens=scenes.map(function(s){
+    var hi=0;for(var i=511;i>=0;i--){if(s.ch[i]){hi=i+1;break}}
+    s.lit=Math.max(33,hi);
+    return 10+4+s.lit+(s.lit<512?5:0);
+  });
+  var total=17+4*cnt+recLens.reduce(function(a,b){return a+b},0);
+  var buf=new Uint8Array(total);
+  var dv=new DataView(buf.buffer);
+  var magic="FQ512-10";for(var i=0;i<8;i++)buf[i]=magic.charCodeAt(i);
+  buf[8]=0;buf[9]=2;dv.setUint32(10,cnt,true);buf[14]=1;buf[15]=cnt+1;buf[16]=2;
+  var off=17+4*cnt;
+  scenes.forEach(function(s,i){
+    dv.setUint32(17+4*i,off,true);
+    dv.setUint16(off,0,true);dv.setUint16(off+2,i+1,true);
+    dv.setUint16(off+4,s.fadeCs,true);dv.setUint16(off+6,s.holdCs,true);
+    dv.setUint16(off+8,201+i,true);
+    dv.setUint16(off+10,s.lit,true);dv.setUint16(off+12,1,true);
+    buf.set(s.ch.subarray(0,s.lit),off+14);
+    if(s.lit<512){
+      var z=512-s.lit,zo=off+14+s.lit;
+      dv.setUint16(zo,z,true);dv.setUint16(zo+2,z,true);buf[zo+4]=0;
+    }
+    off+=recLens[i];
+  });
+  return buf;
+}
+function downloadBinary(name,bytes){
+  if(window.AndroidBridge&&window.AndroidBridge.saveFileBase64){
+    var bin="";bytes.forEach(function(b){bin+=String.fromCharCode(b)});
+    window.AndroidBridge.saveFileBase64(name,btoa(bin));return;
+  }
+  var blob=new Blob([bytes],{type:"application/octet-stream"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+}
+document.getElementById("shwBtn").onclick=function(){
+  var p=cur();if(!p||!p.markers.length){alert("还没有标记，先打点");return}
+  var fadeCs=parseInt(document.getElementById("shwFade").value,10)||0;
+  downloadBinary(safeName(p.name)+".shw",buildShw(p,fadeCs));
+};
+renderList();
+</script>
+</body>
+</html>
