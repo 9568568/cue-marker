@@ -84,7 +84,7 @@ label{color:#bbb;font-size:14px}
   <div id="markerList"></div>
   <div class="card">
     <h3 style="margin:0 0 6px">分区通道映射</h3>
-    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占3通道（RGB），灯具不同就改起始通道和顺序。效果通道默认在 RGB 后一通道（起始+3），填 0 表示不写效果。</p>
+    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占4通道（RGB+效果），分区1–8起始通道 1/5/9/13/17/21/25/29，效果通道在 RGB 后一通道（起始+3）。灯具不同就改起始通道和顺序，填 0 表示不写效果。</p>
     <div id="zoneSettings"></div>
     <h3 style="margin:16px 0 6px">效果值映射</h3>
     <p class="small">⚠️ 效果通道和下面的效果值是占位默认值，必须按发射器 DMX 通道表核对后修改，否则效果会对不上。</p>
@@ -169,12 +169,14 @@ function normEffectValues(p){
 }
 function zoneName(z){return !z?"全部":"分区"+z}
 function markerTag(m){var c=colorOf(m.color),e=effectOf(m.effect);var parts=[];if(c)parts.push(c.n);if(e)parts.push(e.n);parts.push(zoneName(m.zone||0));return parts.join("·")}
-function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*3,order:"RGB",fx:4+i*3});return z}
+function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*4,order:"RGB",fx:4+i*4});return z}
 function normZones(p){
   if(!Array.isArray(p.zones)||p.zones.length!==8)p.zones=defaultZones();
+  var isOldDefault=p.zones.every(function(z,i){return z&&parseInt(z.start,10)===1+i*3&&(z.fx==null||parseInt(z.fx,10)===4+i*3)&&(!z.order||z.order==="RGB")});
+  if(isOldDefault)p.zones.forEach(function(z,i){z.start=1+i*4;z.fx=4+i*4});
   p.zones.forEach(function(z,i){
     if(typeof z.on!=="boolean")z.on=i<4;
-    z.start=Math.min(510,Math.max(1,parseInt(z.start,10)||(1+i*3)));
+    z.start=Math.min(510,Math.max(1,parseInt(z.start,10)||(1+i*4)));
     if(["RGB","RBG","GRB","GBR","BRG","BGR"].indexOf(z.order)<0)z.order="RGB";
     if(z.fx==null)z.fx=z.start+3;
     z.fx=Math.min(512,Math.max(0,parseInt(z.fx,10)||0));
