@@ -92,7 +92,8 @@ label{color:#bbb;font-size:14px}
       <input type="text" id="manualTime" class="grow" inputmode="decimal" placeholder="手动加打点：01:23.45 或 83.45（秒）">
       <button class="primary" id="manualAddBtn">＋加打点</button>
     </div>
-    <p class="small" style="margin:8px 0 0">不依赖播放位置，输入时间即可新增，自动按时间排序插入。每个标记还有「复制」按钮，可在同一时刻复制一个再改颜色/效果/分区；删除为两步确认，同刻多个标记可逐个删。</p>
+    <button class="foldHead" style="font-size:13px;font-weight:400;color:#999;padding:4px 0 0" onclick="toggleFold('manualHelp',this)">说明<span class="arrow">▶</span></button>
+    <p class="small hidden" id="manualHelp" style="margin:4px 0 0">不依赖播放位置，输入时间即可新增，自动按时间排序插入。每个标记还有「复制」按钮，可在同一时刻复制一个再改颜色/效果/分区；删除为两步确认，同刻多个标记可逐个删。</p>
   </div>
   <div id="markerList"></div>
   <div class="card">
