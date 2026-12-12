@@ -282,11 +282,13 @@ function renderEffectSettings(){
   });
 }
 
+function updateShwBtn(){var p=cur();var b=document.getElementById("shwBtn");if(b&&p)b.textContent="下载小蝴蝶工程 (.shw · "+(colorModeOf(p)==="value"?"颜色值模式":"RGB模式")+")"}
+function timeStamp(){var d=new Date();function z(n){return (n<10?"0":"")+n}return z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())}
 function renderColorSettings(){
   var p=cur();if(!p)return;normZones(p);normColorValues(p);
   var sel=document.getElementById("colorModeSel");
   sel.value=colorModeOf(p);
-  sel.onchange=function(){p.colorMode=sel.value;save()};
+  sel.onchange=function(){p.colorMode=sel.value;save();updateShwBtn()};updateShwBtn();
   var el=document.getElementById("colorSettings");el.innerHTML="";
   var h1=document.createElement("p");h1.className="small";h1.textContent="每分区颜色通道（颜色值模式用，默认=分区起始通道即第1通道，填0不写）：";el.appendChild(h1);
   p.zones.forEach(function(z,i){
@@ -655,7 +657,7 @@ function downloadBinary(name,bytes){
 document.getElementById("shwBtn").onclick=function(){
   var p=cur();if(!p||!p.markers.length){alert("还没有标记，先打点");return}
   var fadeCs=parseInt(document.getElementById("shwFade").value,10)||0;
-  downloadBinary(safeName(p.name)+".shw",buildShw(p,fadeCs));
+  downloadBinary(safeName(p.name)+"-"+(colorModeOf(p)==="value"?"颜色值":"RGB")+"-"+timeStamp()+".shw",buildShw(p,fadeCs));
 };
 renderList();
 </script>
