@@ -147,27 +147,27 @@ function toggleFold(id,btn){var el=document.getElementById(id);var open=el.class
 function fmt(s){if(!isFinite(s)||s<0)s=0;var m=Math.floor(s/60),sec=s-m*60;return (m<10?"0":"")+m+":"+(sec<10?"0":"")+sec.toFixed(2)}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function sorted(p){return p.markers.slice().sort(function(a,b){return a.time-b.time})}
-/* 荧光棒15色预设（色块显示色与导出RGB一致） */
+/* 发射器面板15色预设（顺序与面板一致，色块显示色与导出RGB一致） */
 var COLORS=[
- {k:"red",n:"红色",hex:"#ff0000",rgb:[255,0,0]},
- {k:"green",n:"绿色",hex:"#00ff00",rgb:[0,255,0]},
- {k:"blue",n:"蓝色",hex:"#0000ff",rgb:[0,0,255]},
- {k:"pink",n:"粉色",hex:"#ff00ff",rgb:[255,0,255]},
- {k:"white",n:"白色",hex:"#ffffff",rgb:[255,255,255]},
- {k:"orangeYellow",n:"橘黄色",hex:"#ffb000",rgb:[255,176,0]},
- {k:"lightBlue",n:"淡蓝色",hex:"#66b2ff",rgb:[102,178,255]},
- {k:"lightGreen",n:"淡绿色",hex:"#66ffb2",rgb:[102,255,178]},
- {k:"pinkPurple",n:"粉紫色",hex:"#ff66ff",rgb:[255,102,255]},
- {k:"orange",n:"橙色",hex:"#ff6600",rgb:[255,102,0]},
- {k:"lightPink",n:"淡粉色",hex:"#ffb2e5",rgb:[255,178,229]},
- {k:"seaBlue",n:"海蓝色",hex:"#0066ff",rgb:[0,102,255]},
- {k:"lightYellow",n:"淡黄色",hex:"#fff299",rgb:[255,242,153]},
- {k:"grassGreen",n:"草绿色",hex:"#66ff66",rgb:[102,255,102]},
- {k:"lightRed",n:"淡红色",hex:"#ff8080",rgb:[255,128,128]},
+ {k:"red",n:"红",hex:"#ff0000",rgb:[255,0,0]},
+ {k:"green",n:"绿",hex:"#00ff00",rgb:[0,255,0]},
+ {k:"blue",n:"蓝",hex:"#0000ff",rgb:[0,0,255]},
+ {k:"pink",n:"粉红",hex:"#ff0080",rgb:[255,0,128]},
+ {k:"white",n:"白",hex:"#ffffff",rgb:[255,255,255]},
+ {k:"yellow",n:"黄",hex:"#ffff00",rgb:[255,255,0]},
+ {k:"lightBlue",n:"浅蓝",hex:"#66b2ff",rgb:[102,178,255]},
+ {k:"lightGreen",n:"浅绿",hex:"#66ffb2",rgb:[102,255,178]},
+ {k:"purple",n:"紫",hex:"#8000ff",rgb:[128,0,255]},
+ {k:"orange",n:"橙",hex:"#ff6600",rgb:[255,102,0]},
+ {k:"lightPink",n:"浅粉",hex:"#ffb2e5",rgb:[255,178,229]},
+ {k:"aquaBlue",n:"水晶蓝",hex:"#00bfff",rgb:[0,191,255]},
+ {k:"lightYellow",n:"浅黄",hex:"#fff299",rgb:[255,242,153]},
+ {k:"darkGreen",n:"深绿",hex:"#008000",rgb:[0,128,0]},
+ {k:"lightRed",n:"浅红",hex:"#ff8080",rgb:[255,128,128]},
  {k:"off",n:"关灯",hex:"#000000",rgb:[0,0,0]}
 ];
-/* 旧颜色值兼容：黄→淡黄色、紫→粉紫色、青→淡蓝色、粉→粉色（pink键沿用，RGB已更新） */
-var LEGACY_COLORS={yellow:"lightYellow",purple:"pinkPurple",cyan:"lightBlue"};
+/* 旧颜色兼容：粉色→粉红(pink键沿用)、橘黄色→黄、淡蓝→浅蓝、淡绿→浅绿、粉紫→紫、淡粉→浅粉、海蓝→水晶蓝、淡黄→浅黄、草绿→深绿、淡红→浅红；更旧的青→浅蓝 */
+var LEGACY_COLORS={orangeYellow:"yellow",pinkPurple:"purple",seaBlue:"aquaBlue",grassGreen:"darkGreen",cyan:"lightBlue"};
 function canonicalColorKey(k){return LEGACY_COLORS[k]||k||""}
 function colorOf(k){var ck=canonicalColorKey(k);return COLORS.find(function(c){return c.k===ck})||null}
 /* 场控发射器灯光效果（默认值是占位，需按发射器DMX通道表核对修改） */
