@@ -109,7 +109,7 @@ label{color:#bbb;font-size:14px}
     </div>
     <button class="foldHead" id="colorFoldBtn" style="margin-top:8px" onclick="toggleFold('colorFoldBody',this)">颜色值映射<span class="arrow">▶</span></button>
     <div id="colorFoldBody" class="hidden">
-    <p class="small">颜色模式二选一：RGB模式按分区通道映射把颜色的RGB三通道值写进.shw；颜色值模式只往每分区的「颜色通道」写一个数值（适合单通道数值分段选色的发射器），RGB三通道不写，效果通道照常。⚠️ 下面的颜色数值是按面板顺序的占位分段中值，扫值实测后按真实变化点回填。</p>
+    <p class="small">颜色模式二选一：RGB模式按分区通道映射把颜色的RGB三通道值写进.shw/.qxw和清单；颜色值模式只往每分区的「颜色通道」写一个数值（适合单通道数值分段选色的发射器），RGB三通道不写，效果通道照常，.qxw与TXT/CSV同步跟随。⚠️ 下面的颜色数值是按面板顺序的占位分段中值，扫值实测后按真实变化点回填。</p>
     <div class="erow"><span>颜色模式</span><select id="colorModeSel"><option value="rgb">RGB模式</option><option value="value">颜色值模式</option></select></div>
     <div id="colorSettings"></div>
     </div>
@@ -128,7 +128,7 @@ label{color:#bbb;font-size:14px}
     </label>
     <div class="row" style="margin-top:10px"><button id="qxwBtn" class="primary">下载 QLC+ 工程 (.qxw)</button></div>
     <button class="foldHead" style="font-size:13px;font-weight:400;color:#999;padding:4px 0 0" onclick="toggleFold('qxwHelp',this)">说明<span class="arrow">▶</span></button>
-    <p class="small hidden" id="qxwHelp">每个标记一步，持续时间=到下一标记的间隔（最后一步5秒）。在 QLC+ 打开后到 Show Manager / Functions 里给每步填灯光值。下载文件保存在手机 Download 目录。</p>
+    <p class="small hidden" id="qxwHelp">每个标记一步，持续时间=到下一标记的间隔（最后一步5秒）。通道值已按当前颜色模式（RGB/颜色值）与分区映射写入 Scene/Step，可在 QLC+ 里再调整。下载文件保存在手机 Download 目录。</p>
     <hr style="border-color:#333;margin:16px 0">
     <label>小蝴蝶 FQ512 渐变时间：
       <select id="shwFade"><option value="0">0秒（硬切）</option><option value="10" selected>0.1秒</option><option value="50">0.5秒</option><option value="100">1秒</option></select>
@@ -282,13 +282,20 @@ function renderEffectSettings(){
   });
 }
 
-function updateShwBtn(){var p=cur();var b=document.getElementById("shwBtn");if(b&&p)b.textContent="下载小蝴蝶工程 (.shw · "+(colorModeOf(p)==="value"?"颜色值模式":"RGB模式")+")"}
+function modeLabel(p){return colorModeOf(p)==="value"?"颜色值":"RGB"}
+function exportFileName(p,ext){return safeName(p.name)+"-"+modeLabel(p)+"-"+timeStamp()+ext}
+function updateShwBtn(){var p=cur();if(!p)return;var mode=colorModeOf(p)==="value"?"颜色值模式":"RGB模式";
+  var b=document.getElementById("shwBtn");if(b)b.textContent="下载小蝴蝶工程 (.shw · "+mode+")";
+  var q=document.getElementById("qxwBtn");if(q)q.textContent="下载 QLC+ 工程 (.qxw · "+mode+")";
+  var t=document.getElementById("txtBtn");if(t)t.textContent="下载 TXT · "+mode;
+  var c=document.getElementById("csvBtn");if(c)c.textContent="下载 CSV · "+mode;
+}
 function timeStamp(){var d=new Date();function z(n){return (n<10?"0":"")+n}return z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())}
 function renderColorSettings(){
   var p=cur();if(!p)return;normZones(p);normColorValues(p);
   var sel=document.getElementById("colorModeSel");
   sel.value=colorModeOf(p);
-  sel.onchange=function(){p.colorMode=sel.value;save();updateShwBtn()};updateShwBtn();
+  sel.onchange=function(){p.colorMode=sel.value;save();updateShwBtn();updateExport()};updateShwBtn();
   var el=document.getElementById("colorSettings");el.innerHTML="";
   var h1=document.createElement("p");h1.className="small";h1.textContent="每分区颜色通道（颜色值模式用，默认=分区起始通道即第1通道，填0不写）：";el.appendChild(h1);
   p.zones.forEach(function(z,i){
@@ -304,7 +311,7 @@ function renderColorSettings(){
     var sw=document.createElement("i");sw.style.cssText="width:22px;height:22px;border-radius:6px;border:2px solid #555;display:inline-block;background:"+c.hex;d.appendChild(sw);
     var lab=document.createElement("span");lab.textContent=c.n;d.appendChild(lab);
     var inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="255";inp.value=p.colorValues[c.k];
-    inp.onchange=function(){var v=parseInt(inp.value,10);p.colorValues[c.k]=isNaN(v)?COLOR_VALUE_DEFAULTS[c.k]:Math.min(255,Math.max(0,v));inp.value=p.colorValues[c.k];save()};
+    inp.onchange=function(){var v=parseInt(inp.value,10);p.colorValues[c.k]=isNaN(v)?COLOR_VALUE_DEFAULTS[c.k]:Math.min(255,Math.max(0,v));inp.value=p.colorValues[c.k];save();updateExport()};
     d.appendChild(inp);el.appendChild(d);
   });
 }
@@ -496,13 +503,18 @@ function renderMarkers(){
   });
   updateExport();
 }
+function colorExport(p,m){
+  var c=colorOf(m.color);if(!c)return{mode:"",value:""};
+  if(colorModeOf(p)==="value")return{mode:"颜色值",value:String(normColorValues(p)[c.k])};
+  return{mode:"RGB",value:c.rgb.join(",")};
+}
 function exportLines(){
   var p=cur();if(!p)return[];
-  return sorted(p).map(function(m,i){var c=colorOf(m.color),e=effectOf(m.effect);return (i+1)+"\t"+fmt(m.time)+"\t"+m.time.toFixed(2)+"s\t"+(c?c.n:"")+"\t"+(e?e.n:"")+"\t"+zonesLabel(m)+"\t"+(m.note||"")});
+  return sorted(p).map(function(m,i){var c=colorOf(m.color),e=effectOf(m.effect),ce=colorExport(p,m);return (i+1)+"\t"+fmt(m.time)+"\t"+m.time.toFixed(2)+"s\t"+(c?c.n:"")+"\t"+ce.mode+"\t"+ce.value+"\t"+(e?e.n:"")+"\t"+zonesLabel(m)+"\t"+(m.note||"")});
 }
 function updateExport(){
   var p=cur();if(!p)return;
-  document.getElementById("exportText").value=p.name+"\n序号\t时间\t秒数\t颜色\t效果\t分区\t备注\n"+exportLines().join("\n");
+  document.getElementById("exportText").value=p.name+"\n序号\t时间\t秒数\t颜色\t颜色模式\t颜色数值\t效果\t分区\t备注\n"+exportLines().join("\n");
 }
 function download(name,content,mime){
   if(window.AndroidBridge&&window.AndroidBridge.saveFile){window.AndroidBridge.saveFile(name,content);return}
@@ -519,13 +531,13 @@ document.getElementById("copyBtn").onclick=function(){
   else fallback();
   function fallback(){var ta=document.getElementById("exportText");ta.select();try{document.execCommand("copy");done()}catch(e){alert("复制失败，请长按文本手动复制")}}
 };
-document.getElementById("txtBtn").onclick=function(){download(safeName(cur().name)+"-打点.txt",document.getElementById("exportText").value)};
+document.getElementById("txtBtn").onclick=function(){var p=cur();updateExport();download(exportFileName(p,".txt"),document.getElementById("exportText").value)};
 document.getElementById("csvBtn").onclick=function(){
-  var p=cur();var rows=["序号,时间,秒数,颜色,效果,分区,备注"].concat(sorted(p).map(function(m,i){
-    var c=colorOf(m.color);
-    var e=effectOf(m.effect);return (i+1)+","+fmt(m.time)+","+m.time.toFixed(2)+","+(c?c.n:"")+","+(e?e.n:"")+","+zonesLabel(m)+',"'+String(m.note||"").replace(/"/g,'""')+'"';
+  var p=cur();var rows=["序号,时间,秒数,颜色,颜色模式,颜色数值,效果,分区,备注"].concat(sorted(p).map(function(m,i){
+    var c=colorOf(m.color),ce=colorExport(p,m);
+    var e=effectOf(m.effect);return (i+1)+","+fmt(m.time)+","+m.time.toFixed(2)+","+(c?c.n:"")+","+ce.mode+',"'+ce.value+'",'+(e?e.n:"")+","+zonesLabel(m)+',"'+String(m.note||"").replace(/"/g,'""')+'"';
   }));
-  download(safeName(p.name)+"-打点.csv","﻿"+rows.join("\n"),"text/csv;charset=utf-8");
+  download(exportFileName(p,".csv"),"\ufeff"+rows.join("\n"),"text/csv;charset=utf-8");
 };
 /* ---------- QLC+ .qxw 生成 ---------- */
 function buildQxw(p,type){
@@ -534,16 +546,23 @@ function buildQxw(p,type){
   var holds=groups.map(function(g,i){return i<groups.length-1?Math.max(10,Math.round((groups[i+1].time-g.time)*1000)):5000});
   var startMs=groups.length?Math.round(groups[0].time*1000):0;
   function groupNote(g){return g.markers.map(function(m){return markerTag(m)+(m.note?" "+m.note:"")}).join("；")}
+  var groupData=groups.map(function(g){var written={};var ch=groupChannels(p,g.markers,written);return{ch:ch,written:written}});
+  var union=[];groupData.forEach(function(d){Object.keys(d.written).forEach(function(k){var n=parseInt(k,10);if(union.indexOf(n)<0)union.push(n)})});
+  union.sort(function(a,b){return a-b});
+  function fixtureValXml(d){return union.length?'   <FixtureVal ID="0">'+union.map(function(n){return n+","+d.ch[n]}).join(",")+'</FixtureVal>\n':""}
+  function boundFixtureValXml(){return union.length?'   <FixtureVal ID="0">'+union.map(function(n){return n+",0"}).join(",")+'</FixtureVal>\n':""}
   var id=0;function nid(){return id++}
   var sceneIds=[],funcXml="",showFuncId;
   if(type==="sequence"){
     var sceneId=nid();sceneIds=[sceneId];
-    funcXml+='  <Function ID="'+sceneId+'" Type="Scene" Name="'+esc(p.name)+' 场景">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n  </Function>\n';
+    funcXml+='  <Function ID="'+sceneId+'" Type="Scene" Name="'+esc(p.name)+' 场景" Hidden="True">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n'+boundFixtureValXml()+'  </Function>\n';
     showFuncId=nid();
     funcXml+='  <Function ID="'+showFuncId+'" Type="Sequence" Name="'+esc(p.name)+' 打点Sequence" BoundScene="'+sceneId+'">\n';
     funcXml+='   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n   <Direction>Forward</Direction>\n   <RunOrder>SingleShot</RunOrder>\n   <SpeedModes FadeIn="Common" FadeOut="Common" Duration="PerStep"/>\n';
     groups.forEach(function(g,i){
-      funcXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0" Values="0" Note="'+esc(fmt(g.time)+" "+groupNote(g))+'"/>\n';
+      var vals=union.filter(function(n){return groupData[i].ch[n]!==0});
+      var stepText=vals.length?"0:"+vals.map(function(n){return n+","+groupData[i].ch[n]}).join(","):"";
+      funcXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0" Values="'+vals.length+'" Note="'+esc(fmt(g.time)+" "+groupNote(g))+'">'+stepText+'</Step>\n';
     });
     funcXml+='  </Function>\n';
   }else{
@@ -552,7 +571,7 @@ function buildQxw(p,type){
     groups.forEach(function(g,i){
       var m=g.markers[0];
       var sid=nid();sceneIds.push(sid);
-      funcXml+='  <Function ID="'+sid+'" Type="Scene" Name="'+esc((m.note||("Cue "+(i+1)))+" "+groupNote(g)+" "+fmt(g.time))+'">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n  </Function>\n';
+      funcXml+='  <Function ID="'+sid+'" Type="Scene" Name="'+esc((m.note||("Cue "+(i+1)))+" "+groupNote(g)+" "+fmt(g.time))+'">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n'+fixtureValXml(groupData[i])+'  </Function>\n';
       stepsXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0">'+sid+'</Step>\n';
     });
     funcXml+='  <Function ID="'+showFuncId+'" Type="Chaser" Name="'+esc(p.name)+' 打点Chaser">\n';
@@ -563,7 +582,7 @@ function buildQxw(p,type){
   var totalMs=holds.reduce(function(a,b){return a+b},0);
   var xml='<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n<Workspace xmlns="http://www.qlcplus.org/Workspace" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.qlcplus.org/Workspace Workspace.xsd" CurrentWindow="ShowManager">\n';
   xml+=' <Creator>\n  <Name>Q Light Controller Plus</Name>\n  <Version>4.12.7</Version>\n  <Author>打点标记工具</Author>\n </Creator>\n';
-  xml+=' <Engine>\n  <InputOutputMap>\n   <Universe Name="Universe 1" ID="0">\n    <InputPatch Universe="0" Input="0" Plugin="None" InputPatch="0"/>\n    <OutputPatch Universe="0" Output="0" Plugin="None"/>\n    <FeedbackPatch Universe="0" Output="0" Plugin="None"/>\n   </Universe>\n  </InputOutputMap>\n  <ChannelsGroups/>\n  <FixtureDefinitionCache/>\n  <FixtureGroup ID="0">\n   <Name/>\n   <Size X="0" Y="0"/>\n  </FixtureGroup>\n';
+  xml+=' <Engine>\n  <InputOutputMap>\n   <Universe Name="Universe 1" ID="0">\n    <InputPatch Universe="0" Input="0" Plugin="None" InputPatch="0"/>\n    <OutputPatch Universe="0" Output="0" Plugin="None"/>\n    <FeedbackPatch Universe="0" Output="0" Plugin="None"/>\n   </Universe>\n  </InputOutputMap>\n  <Fixture>\n   <Manufacturer>Generic</Manufacturer>\n   <Model>Generic</Model>\n   <Mode>512 Channel</Mode>\n   <ID>0</ID>\n   <Name>DMX512 发射器</Name>\n   <Universe>0</Universe>\n   <Address>0</Address>\n   <Channels>512</Channels>\n  </Fixture>\n  <ChannelsGroups/>\n  <FixtureDefinitionCache/>\n  <FixtureGroup ID="0">\n   <Name/>\n   <Size X="0" Y="0"/>\n  </FixtureGroup>\n';
   xml+=funcXml;
   xml+='  <Function ID="'+showId+'" Type="Show" Name="'+esc(p.name)+' Show">\n';
   xml+='   <TimeDivision Type="Time" BPM="120"/>\n';
@@ -576,10 +595,10 @@ function buildQxw(p,type){
 document.getElementById("qxwBtn").onclick=function(){
   var p=cur();if(!p||!p.markers.length){alert("还没有标记，先打点");return}
   var type=document.getElementById("qlcType").value;
-  download(safeName(p.name)+"-"+type+".qxw",buildQxw(p,type),"application/xml");
+  download(safeName(p.name)+"-"+type+"-"+modeLabel(p)+"-"+timeStamp()+".qxw",buildQxw(p,type),"application/xml");
 };
 /* ---------- 小蝴蝶 FQ512 .shw 生成（逆向自 V3.3.4.0 示例文件） ---------- */
-function applyMarker(p,m,ch){
+function applyMarker(p,m,ch,written){
   var c=colorOf(m&&m.color),e=effectOf(m&&m.effect);
   if(!c&&!e)return ch;
   var zones=normZones(p),ev=normEffectValues(p),cv=normColorValues(p),valueMode=colorModeOf(p)==="value";
@@ -587,26 +606,26 @@ function applyMarker(p,m,ch){
   var targets=zs[0]===0?zones.map(function(z,i){return z.on?i:-1}).filter(function(i){return i>=0}):zs.map(function(z){return z-1});
   targets.forEach(function(zi){
     var z=zones[zi];if(!z)return;
-    if(e&&z.fx>=1&&z.fx<=512)ch[z.fx-1]=ev[e.k];
+    if(e&&z.fx>=1&&z.fx<=512){ch[z.fx-1]=ev[e.k];if(written)written[z.fx-1]=1}
     if(!c)return;
     if(valueMode){
-      if(z.cc>=1&&z.cc<=512)ch[z.cc-1]=cv[c.k];
+      if(z.cc>=1&&z.cc<=512){ch[z.cc-1]=cv[c.k];if(written)written[z.cc-1]=1}
       return;
     }
     for(var j=0;j<3;j++){
       var comp=z.order[j]; // R/G/B
       var val=c.rgb[comp==="R"?0:comp==="G"?1:2];
       var idx=(z.start-1)+j;
-      if(idx>=0&&idx<512)ch[idx]=val;
+      if(idx>=0&&idx<512){ch[idx]=val;if(written)written[idx]=1}
     }
   });
   return ch;
 }
 function sceneChannels(p,m){return applyMarker(p,m,new Uint8Array(512))}
 /* 同时间点多标记合并为同一场景：通道叠加，后写的覆盖同通道 */
-function groupChannels(p,markers){
+function groupChannels(p,markers,written){
   var ch=new Uint8Array(512);
-  markers.forEach(function(m){applyMarker(p,m,ch)});
+  markers.forEach(function(m){applyMarker(p,m,ch,written)});
   return ch;
 }
 function buildShw(p,fadeCs){
@@ -657,7 +676,7 @@ function downloadBinary(name,bytes){
 document.getElementById("shwBtn").onclick=function(){
   var p=cur();if(!p||!p.markers.length){alert("还没有标记，先打点");return}
   var fadeCs=parseInt(document.getElementById("shwFade").value,10)||0;
-  downloadBinary(safeName(p.name)+"-"+(colorModeOf(p)==="value"?"颜色值":"RGB")+"-"+timeStamp()+".shw",buildShw(p,fadeCs));
+  downloadBinary(exportFileName(p,".shw"),buildShw(p,fadeCs));
 };
 renderList();
 </script>
