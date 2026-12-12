@@ -84,6 +84,13 @@ label{color:#bbb;font-size:14px}
       <select id="rate"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
     </div>
   </div>
+  <div class="card">
+    <div class="row">
+      <input type="text" id="manualTime" class="grow" inputmode="decimal" placeholder="手动加打点：01:23.45 或 83.45（秒）">
+      <button class="primary" id="manualAddBtn">＋加打点</button>
+    </div>
+    <p class="small" style="margin:8px 0 0">不依赖播放位置，输入时间即可新增，自动按时间排序插入。每个标记还有「复制」按钮，可在同一时刻复制一个再改颜色/效果/分区；删除为两步确认，同刻多个标记可逐个删。</p>
+  </div>
   <div id="markerList"></div>
   <div class="card">
     <h3 style="margin:0 0 6px">分区通道映射</h3>
@@ -317,6 +324,44 @@ markBtn.onclick=function(){
   if(navigator.vibrate)navigator.vibrate(60);
   markBtn.classList.add("flash");setTimeout(function(){markBtn.classList.remove("flash")},150);
 };
+function parseTimeInput(v){
+  v=String(v||"").trim();if(!v)return null;
+  var t;
+  if(v.indexOf(":")>=0){
+    var parts=v.split(":");
+    if(parts.length>3)return null;
+    var nums=parts.map(function(x){return x.trim()===""?NaN:Number(x)});
+    if(nums.some(function(x){return !isFinite(x)||x<0}))return null;
+    if(nums.length>=2&&nums[nums.length-1]>=60)return null;
+    if(nums.length===3&&nums[1]>=60)return null;
+    t=nums.reduce(function(a,x){return a*60+x},0);
+  }else{
+    t=Number(v);
+    if(!isFinite(t)||t<0)return null;
+  }
+  return Math.round(t*100)/100;
+}
+function focusMarker(m){
+  var p=cur();if(!p)return;
+  var idx=sorted(p).indexOf(m);
+  var el=document.querySelectorAll(".marker")[idx];
+  if(el&&el.scrollIntoView)el.scrollIntoView({block:"center",behavior:"smooth"});
+}
+function addMarker(m){
+  var p=cur();if(!p)return null;
+  p.markers.push(m);save();renderMarkers();focusMarker(m);
+  return m;
+}
+document.getElementById("manualAddBtn").onclick=function(){
+  var inp=document.getElementById("manualTime");
+  var t=parseTimeInput(inp.value);
+  if(t===null){alert("时间格式不对，请输入如 01:23.45 或 83.45（秒）");return}
+  addMarker({time:t,note:"",color:"",zone:0,zones:[0],effect:""});
+  inp.value="";
+};
+document.getElementById("manualTime").onkeydown=function(e){
+  if(e.key==="Enter")document.getElementById("manualAddBtn").click();
+};
 function renderMarkers(){
   var p=cur();if(!p)return;var ms=sorted(p);
   var el=document.getElementById("markerList");el.innerHTML="";
@@ -336,6 +381,11 @@ function renderMarkers(){
     var del=document.createElement("button");del.textContent="删除";del.className="danger";
     del.onclick=function(){if(del.dataset.c){p.markers=p.markers.filter(function(x){return x!==m});save();renderMarkers()}else{del.dataset.c="1";del.textContent="确认？";setTimeout(function(){del.dataset.c="";del.textContent="删除"},3000)}};
     d.appendChild(del);
+    var copy=document.createElement("button");copy.textContent="复制";
+    copy.onclick=function(){
+      addMarker({time:m.time,note:m.note||"",color:m.color||"",zone:markerZones(m).length===1?markerZones(m)[0]:-1,zones:markerZones(m).slice(),effect:m.effect||""});
+    };
+    d.appendChild(copy);
     var c0=colorOf(m.color);
     var sw=document.createElement("button");sw.className="swatch";sw.title=c0?c0.n:"未设颜色";
     sw.style.background=c0?c0.hex:"repeating-linear-gradient(45deg,#333 0 6px,#1a1a1a 6px 12px)";
