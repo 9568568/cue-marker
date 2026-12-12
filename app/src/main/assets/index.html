@@ -107,6 +107,12 @@ label{color:#bbb;font-size:14px}
     <p class="small">⚠️ 效果通道和下面的效果值是占位默认值，必须按发射器 DMX 通道表核对后修改，否则效果会对不上。</p>
     <div id="effectSettings"></div>
     </div>
+    <button class="foldHead" id="colorFoldBtn" style="margin-top:8px" onclick="toggleFold('colorFoldBody',this)">颜色值映射<span class="arrow">▶</span></button>
+    <div id="colorFoldBody" class="hidden">
+    <p class="small">颜色模式二选一：RGB模式按分区通道映射把颜色的RGB三通道值写进.shw；颜色值模式只往每分区的「颜色通道」写一个数值（适合单通道数值分段选色的发射器），RGB三通道不写，效果通道照常。⚠️ 下面的颜色数值是按面板顺序的占位分段中值，扫值实测后按真实变化点回填。</p>
+    <div class="erow"><span>颜色模式</span><select id="colorModeSel"><option value="rgb">RGB模式</option><option value="value">颜色值模式</option></select></div>
+    <div id="colorSettings"></div>
+    </div>
   </div>
   <div class="card">
     <h3 style="margin:0 0 10px">导出</h3>
@@ -188,6 +194,18 @@ function normEffectValues(p){
   });
   return p.effectValues;
 }
+/* 颜色值模式：15色各一个数值，默认按面板顺序分段中值（占位，扫值后回填），关灯0 */
+var COLOR_VALUE_DEFAULTS={red:8,green:25,blue:42,pink:59,white:76,yellow:93,lightBlue:110,lightGreen:127,purple:144,orange:161,lightPink:178,aquaBlue:195,lightYellow:212,darkGreen:229,lightRed:246,off:0};
+function defaultColorValues(){var o={};COLORS.forEach(function(c){o[c.k]=COLOR_VALUE_DEFAULTS[c.k]});return o}
+function normColorValues(p){
+  if(!p.colorValues||typeof p.colorValues!=="object")p.colorValues=defaultColorValues();
+  COLORS.forEach(function(c){
+    var v=parseInt(p.colorValues[c.k],10);
+    p.colorValues[c.k]=isNaN(v)?COLOR_VALUE_DEFAULTS[c.k]:Math.min(255,Math.max(0,v));
+  });
+  return p.colorValues;
+}
+function colorModeOf(p){return p&&p.colorMode==="value"?"value":"rgb"}
 function zoneName(z){return !z?"全部":"分区"+z}
 /* 分区多选：m.zones=[1,3] 表示分区1+3，[0] 表示全部；旧数据单分区 m.zone 读入转单元素列表 */
 function markerZones(m){
@@ -213,7 +231,7 @@ function markerGroups(p){
   });
   return groups;
 }
-function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*4,order:"RGB",fx:4+i*4});return z}
+function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*4,order:"RGB",fx:4+i*4,cc:1+i*4});return z}
 function normZones(p){
   if(!Array.isArray(p.zones)||p.zones.length!==8)p.zones=defaultZones();
   var isOldDefault=p.zones.every(function(z,i){return z&&parseInt(z.start,10)===1+i*3&&(z.fx==null||parseInt(z.fx,10)===4+i*3)&&(!z.order||z.order==="RGB")});
@@ -224,6 +242,8 @@ function normZones(p){
     if(["RGB","RBG","GRB","GBR","BRG","BGR"].indexOf(z.order)<0)z.order="RGB";
     if(z.fx==null)z.fx=z.start+3;
     z.fx=Math.min(512,Math.max(0,parseInt(z.fx,10)||0));
+    if(z.cc==null)z.cc=z.start;
+    z.cc=Math.min(512,Math.max(0,parseInt(z.cc,10)||0));
   });
   return p.zones;
 }
@@ -262,6 +282,30 @@ function renderEffectSettings(){
   });
 }
 
+function renderColorSettings(){
+  var p=cur();if(!p)return;normZones(p);normColorValues(p);
+  var sel=document.getElementById("colorModeSel");
+  sel.value=colorModeOf(p);
+  sel.onchange=function(){p.colorMode=sel.value;save()};
+  var el=document.getElementById("colorSettings");el.innerHTML="";
+  var h1=document.createElement("p");h1.className="small";h1.textContent="每分区颜色通道（颜色值模式用，默认=分区起始通道即第1通道，填0不写）：";el.appendChild(h1);
+  p.zones.forEach(function(z,i){
+    var d=document.createElement("div");d.className="erow";
+    var lab=document.createElement("span");lab.textContent="分区"+(i+1)+" 颜色通道";d.appendChild(lab);
+    var inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="512";inp.value=z.cc;
+    inp.onchange=function(){z.cc=Math.min(512,Math.max(0,parseInt(inp.value,10)||0));inp.value=z.cc;save()};
+    d.appendChild(inp);el.appendChild(d);
+  });
+  var h2=document.createElement("p");h2.className="small";h2.textContent="15色数值（占位分段中值，扫值后回填）：";el.appendChild(h2);
+  COLORS.forEach(function(c){
+    var d=document.createElement("div");d.className="erow";
+    var sw=document.createElement("i");sw.style.cssText="width:22px;height:22px;border-radius:6px;border:2px solid #555;display:inline-block;background:"+c.hex;d.appendChild(sw);
+    var lab=document.createElement("span");lab.textContent=c.n;d.appendChild(lab);
+    var inp=document.createElement("input");inp.type="number";inp.min="0";inp.max="255";inp.value=p.colorValues[c.k];
+    inp.onchange=function(){var v=parseInt(inp.value,10);p.colorValues[c.k]=isNaN(v)?COLOR_VALUE_DEFAULTS[c.k]:Math.min(255,Math.max(0,v));inp.value=p.colorValues[c.k];save()};
+    d.appendChild(inp);el.appendChild(d);
+  });
+}
 function renderList(){
   var el=document.getElementById("projList");el.innerHTML="";
   if(!projects.length){el.innerHTML='<p class="small" style="margin:12px">还没有项目，先新建一个。</p>';return}
@@ -277,7 +321,7 @@ function renderList(){
 }
 document.getElementById("newBtn").onclick=function(){
   var n=document.getElementById("newName").value.trim()||"未命名歌曲";
-  var p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,markers:[],zones:defaultZones(),effectValues:defaultEffectValues()};
+  var p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,markers:[],zones:defaultZones(),effectValues:defaultEffectValues(),colorMode:"rgb",colorValues:defaultColorValues()};
   projects.unshift(p);save();document.getElementById("newName").value="";openProject(p.id);
 };
 function openProject(id){
@@ -286,7 +330,7 @@ function openProject(id){
   document.getElementById("editView").classList.remove("hidden");
   document.getElementById("markBtn").classList.remove("hidden");
   document.getElementById("editTitle").textContent=p.name;
-  normZones(p);renderZoneSettings();renderEffectSettings();
+  normZones(p);renderZoneSettings();renderEffectSettings();renderColorSettings();
   renderMarkers();
 }
 document.getElementById("backBtn").onclick=function(){
@@ -536,13 +580,17 @@ document.getElementById("qxwBtn").onclick=function(){
 function applyMarker(p,m,ch){
   var c=colorOf(m&&m.color),e=effectOf(m&&m.effect);
   if(!c&&!e)return ch;
-  var zones=normZones(p),ev=normEffectValues(p);
+  var zones=normZones(p),ev=normEffectValues(p),cv=normColorValues(p),valueMode=colorModeOf(p)==="value";
   var zs=markerZones(m);
   var targets=zs[0]===0?zones.map(function(z,i){return z.on?i:-1}).filter(function(i){return i>=0}):zs.map(function(z){return z-1});
   targets.forEach(function(zi){
     var z=zones[zi];if(!z)return;
     if(e&&z.fx>=1&&z.fx<=512)ch[z.fx-1]=ev[e.k];
     if(!c)return;
+    if(valueMode){
+      if(z.cc>=1&&z.cc<=512)ch[z.cc-1]=cv[c.k];
+      return;
+    }
     for(var j=0;j<3;j++){
       var comp=z.order[j]; // R/G/B
       var val=c.rgb[comp==="R"?0:comp==="G"?1:2];
