@@ -362,6 +362,13 @@ document.getElementById("manualAddBtn").onclick=function(){
 document.getElementById("manualTime").onkeydown=function(e){
   if(e.key==="Enter")document.getElementById("manualAddBtn").click();
 };
+function closePanels(){
+  document.querySelectorAll(".palette,.zonePanel").forEach(function(el){el.classList.add("hidden")});
+}
+/* 点面板和开关按钮以外的空白处，自动收回分区/颜色面板 */
+document.addEventListener("click",function(e){
+  if(!e.target.closest||!e.target.closest(".palette,.zonePanel,.swatch,.zoneSel"))closePanels();
+});
 function renderMarkers(){
   var p=cur();if(!p)return;var ms=sorted(p);
   var el=document.getElementById("markerList");el.innerHTML="";
@@ -396,7 +403,7 @@ function renderMarkers(){
       chip.onclick=function(){m.color=c.k;save();renderMarkers()};
       pal.appendChild(chip);
     });
-    sw.onclick=function(){pal.classList.toggle("hidden")};
+    sw.onclick=function(){var was=pal.classList.contains("hidden");closePanels();if(was)pal.classList.remove("hidden")};
     d.appendChild(sw);
     var zbtn=document.createElement("button");zbtn.className="zoneSel";zbtn.textContent=zonesLabel(m)+" ▾";
     var zpanel=document.createElement("div");zpanel.className="zonePanel hidden";
@@ -416,7 +423,7 @@ function renderMarkers(){
       };
       zpanel.appendChild(chip);
     })(zi);
-    zbtn.onclick=function(){zpanel.classList.toggle("hidden")};
+    zbtn.onclick=function(){var was=zpanel.classList.contains("hidden");closePanels();if(was)zpanel.classList.remove("hidden")};
     d.appendChild(zbtn);
     var fsel=document.createElement("select");fsel.className="fxSel";
     var op0=document.createElement("option");op0.value="";op0.textContent="无效果";if(!m.effect)op0.selected=true;fsel.appendChild(op0);
