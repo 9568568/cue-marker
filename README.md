@@ -1,4 +1,4 @@
-# cue-mark 手机打点标记工具
+# cue-marker 手机打点标记工具
 
 给歌曲打 Cue 点编 DMX 灯光的手机工具：边听歌边在节点打标记，导出时间线到灯光软件填灯光值。
 
@@ -49,8 +49,8 @@
 
 ```bash
 export ANDROID_SDK=~/Android/Sdk   # 按实际路径
-export KEYSTORE_PASS=你的签名密码   # 首次构建自动生成 cue-marker.keystore
-./build.sh                          # 产物 dist/cue-marker.apk
+export KEYSTORE_PASS=你的签名密码   # 首次构建自动生成 cue-markerer.keystore
+./build.sh                          # 产物 dist/cue-markerer.apk
 ```
 
 包名 `com.hass.cuemarker`，minSdk 26 / targetSdk 34。安装时需允许「未知来源」。
