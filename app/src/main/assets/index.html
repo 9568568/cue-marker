@@ -44,6 +44,9 @@ label{color:#bbb;font-size:14px}
 .chip i{width:100%;max-width:52px;height:40px;border-radius:10px;border:2px solid #555;display:block}
 .chip.sel i{border-color:#f5a623;box-shadow:0 0 0 2px #f5a623}
 .zoneSel{padding:7px;font-size:14px}
+.zonePanel{flex:1 1 100%;order:7;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:6px 0}
+.zchip{padding:10px 2px;font-size:14px}
+.zchip.sel{border-color:#f5a623;color:#f5a623;box-shadow:0 0 0 1px #f5a623}
 .fxSel{padding:7px;font-size:14px}
 .erow{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
 .erow input[type=number]{width:76px;background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:8px;padding:9px;font-size:15px}
@@ -109,7 +112,7 @@ label{color:#bbb;font-size:14px}
       <select id="shwFade"><option value="0">0秒（硬切）</option><option value="10" selected>0.1秒</option><option value="50">0.5秒</option><option value="100">1秒</option></select>
     </label>
     <div class="row" style="margin-top:10px"><button id="shwBtn" class="primary">下载小蝴蝶工程 (.shw)</button></div>
-    <p class="small">每个标记一个场景，停留时间=到下一标记的间隔（最后一步5秒）；第一个标记不在0秒时，前面自动加一个黑场场景保持与歌曲同步。设了颜色的标记会按「分区通道映射」把颜色写进通道；未设颜色的场景通道全为0，在小蝴蝶 FQ512 软件打开后逐场填灯光值。</p>
+    <p class="small">每个标记一个场景，停留时间=到下一标记的间隔（最后一步5秒）；第一个标记不在0秒时，前面自动加一个黑场场景保持与歌曲同步。标记可多选分区（如分区1+3），同一时间点的多个标记导出时合并为同一场景；设了颜色的标记会按「分区通道映射」把颜色写进所有选中分区的通道；未设颜色的场景通道全为0，在小蝴蝶 FQ512 软件打开后逐场填灯光值。</p>
   </div>
 </div>
 <button id="markBtn" class="hidden" disabled>打 点</button>
@@ -168,7 +171,30 @@ function normEffectValues(p){
   return p.effectValues;
 }
 function zoneName(z){return !z?"全部":"分区"+z}
-function markerTag(m){var c=colorOf(m.color),e=effectOf(m.effect);var parts=[];if(c)parts.push(c.n);if(e)parts.push(e.n);parts.push(zoneName(m.zone||0));return parts.join("·")}
+/* 分区多选：m.zones=[1,3] 表示分区1+3，[0] 表示全部；旧数据单分区 m.zone 读入转单元素列表 */
+function markerZones(m){
+  if(m&&Array.isArray(m.zones)&&m.zones.length){
+    var zs=m.zones.map(function(z){return parseInt(z,10)}).filter(function(z){return z>=0&&z<=8});
+    if(zs.indexOf(0)>=0)return[0];
+    zs=zs.filter(function(z,i){return zs.indexOf(z)===i}).sort(function(a,b){return a-b});
+    if(zs.length)return zs;
+  }
+  var z=m?parseInt(m.zone,10):0;
+  return (z>=1&&z<=8)?[z]:[0];
+}
+function setMarkerZones(m,zs){m.zones=markerZones({zones:zs});m.zone=m.zones.length===1?m.zones[0]:-1}
+function zonesLabel(m){var zs=markerZones(m);return zs[0]===0?"全部":"分区"+zs.join("+")}
+function markerTag(m){var c=colorOf(m.color),e=effectOf(m.effect);var parts=[];if(c)parts.push(c.n);if(e)parts.push(e.n);parts.push(zonesLabel(m));return parts.join("·")}
+/* 同一时间点（精确到0.01秒）的多个标记归为一组，导出时合并为同一场景/步 */
+function markerGroups(p){
+  var groups=[];
+  sorted(p).forEach(function(m){
+    var key=Math.round(m.time*100),g=groups[groups.length-1];
+    if(g&&g.key===key)g.markers.push(m);
+    else groups.push({key:key,time:m.time,markers:[m]});
+  });
+  return groups;
+}
 function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*4,order:"RGB",fx:4+i*4});return z}
 function normZones(p){
   if(!Array.isArray(p.zones)||p.zones.length!==8)p.zones=defaultZones();
@@ -286,7 +312,7 @@ function highlight(){
 var markBtn=document.getElementById("markBtn");
 markBtn.onclick=function(){
   var p=cur();if(!p||!audio.src)return;
-  p.markers.push({time:Math.round(audio.currentTime*100)/100,note:"",color:"",zone:0,effect:""});
+  p.markers.push({time:Math.round(audio.currentTime*100)/100,note:"",color:"",zone:0,zones:[0],effect:""});
   save();renderMarkers();
   if(navigator.vibrate)navigator.vibrate(60);
   markBtn.classList.add("flash");setTimeout(function(){markBtn.classList.remove("flash")},150);
@@ -322,16 +348,33 @@ function renderMarkers(){
     });
     sw.onclick=function(){pal.classList.toggle("hidden")};
     d.appendChild(sw);
-    var zsel=document.createElement("select");zsel.className="zoneSel";
-    for(var zi=0;zi<=8;zi++){var op=document.createElement("option");op.value=zi;op.textContent=zoneName(zi);if((m.zone||0)===zi)op.selected=true;zsel.appendChild(op)}
-    zsel.onchange=function(){m.zone=parseInt(zsel.value,10);save();updateExport()};
-    d.appendChild(zsel);
+    var zbtn=document.createElement("button");zbtn.className="zoneSel";zbtn.textContent=zonesLabel(m)+" ▾";
+    var zpanel=document.createElement("div");zpanel.className="zonePanel hidden";
+    var curZs=markerZones(m);
+    for(var zi=0;zi<=8;zi++)(function(zi){
+      var chip=document.createElement("button");
+      chip.className="zchip"+(curZs.indexOf(zi)>=0?" sel":"");
+      chip.textContent=zi===0?"全部":"分区"+zi;
+      chip.onclick=function(){
+        var zs=markerZones(m);
+        if(zi===0)zs=[0];
+        else if(zs[0]===0)zs=[zi];
+        else if(zs.indexOf(zi)>=0){zs=zs.filter(function(z){return z!==zi});if(!zs.length)zs=[0]}
+        else zs=zs.concat([zi]);
+        setMarkerZones(m,zs);save();renderMarkers();
+        document.querySelectorAll(".zonePanel").forEach(function(el,j){if(j===i)el.classList.remove("hidden")});
+      };
+      zpanel.appendChild(chip);
+    })(zi);
+    zbtn.onclick=function(){zpanel.classList.toggle("hidden")};
+    d.appendChild(zbtn);
     var fsel=document.createElement("select");fsel.className="fxSel";
     var op0=document.createElement("option");op0.value="";op0.textContent="无效果";if(!m.effect)op0.selected=true;fsel.appendChild(op0);
     EFFECTS.forEach(function(e){var op=document.createElement("option");op.value=e.k;op.textContent=e.n;if(m.effect===e.k)op.selected=true;fsel.appendChild(op)});
     fsel.onchange=function(){m.effect=fsel.value;save();updateExport()};
     d.appendChild(fsel);
     d.appendChild(pal);
+    d.appendChild(zpanel);
     var note=document.createElement("input");note.type="text";note.className="note";note.placeholder="备注，如：分区1变红";note.value=m.note||"";
     note.onchange=function(){m.note=note.value;save();updateExport()};
     d.appendChild(note);
@@ -341,7 +384,7 @@ function renderMarkers(){
 }
 function exportLines(){
   var p=cur();if(!p)return[];
-  return sorted(p).map(function(m,i){var c=colorOf(m.color),e=effectOf(m.effect);return (i+1)+"\t"+fmt(m.time)+"\t"+m.time.toFixed(2)+"s\t"+(c?c.n:"")+"\t"+(e?e.n:"")+"\t"+zoneName(m.zone||0)+"\t"+(m.note||"")});
+  return sorted(p).map(function(m,i){var c=colorOf(m.color),e=effectOf(m.effect);return (i+1)+"\t"+fmt(m.time)+"\t"+m.time.toFixed(2)+"s\t"+(c?c.n:"")+"\t"+(e?e.n:"")+"\t"+zonesLabel(m)+"\t"+(m.note||"")});
 }
 function updateExport(){
   var p=cur();if(!p)return;
@@ -366,15 +409,17 @@ document.getElementById("txtBtn").onclick=function(){download(safeName(cur().nam
 document.getElementById("csvBtn").onclick=function(){
   var p=cur();var rows=["序号,时间,秒数,颜色,效果,分区,备注"].concat(sorted(p).map(function(m,i){
     var c=colorOf(m.color);
-    var e=effectOf(m.effect);return (i+1)+","+fmt(m.time)+","+m.time.toFixed(2)+","+(c?c.n:"")+","+(e?e.n:"")+","+zoneName(m.zone||0)+',"'+String(m.note||"").replace(/"/g,'""')+'"';
+    var e=effectOf(m.effect);return (i+1)+","+fmt(m.time)+","+m.time.toFixed(2)+","+(c?c.n:"")+","+(e?e.n:"")+","+zonesLabel(m)+',"'+String(m.note||"").replace(/"/g,'""')+'"';
   }));
   download(safeName(p.name)+"-打点.csv","﻿"+rows.join("\n"),"text/csv;charset=utf-8");
 };
 /* ---------- QLC+ .qxw 生成 ---------- */
 function buildQxw(p,type){
-  var ms=sorted(p);
-  var holds=ms.map(function(m,i){return i<ms.length-1?Math.max(10,Math.round((ms[i+1].time-m.time)*1000)):5000});
-  var startMs=ms.length?Math.round(ms[0].time*1000):0;
+  var groups=markerGroups(p);
+  var ms=groups.map(function(g){return g.markers[0]});
+  var holds=groups.map(function(g,i){return i<groups.length-1?Math.max(10,Math.round((groups[i+1].time-g.time)*1000)):5000});
+  var startMs=groups.length?Math.round(groups[0].time*1000):0;
+  function groupNote(g){return g.markers.map(function(m){return markerTag(m)+(m.note?" "+m.note:"")}).join("；")}
   var id=0;function nid(){return id++}
   var sceneIds=[],funcXml="",showFuncId;
   if(type==="sequence"){
@@ -383,16 +428,17 @@ function buildQxw(p,type){
     showFuncId=nid();
     funcXml+='  <Function ID="'+showFuncId+'" Type="Sequence" Name="'+esc(p.name)+' 打点Sequence" BoundScene="'+sceneId+'">\n';
     funcXml+='   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n   <Direction>Forward</Direction>\n   <RunOrder>SingleShot</RunOrder>\n   <SpeedModes FadeIn="Common" FadeOut="Common" Duration="PerStep"/>\n';
-    ms.forEach(function(m,i){
-      funcXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0" Values="0" Note="'+esc(fmt(m.time)+" "+markerTag(m)+" "+(m.note||""))+'"/>\n';
+    groups.forEach(function(g,i){
+      funcXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0" Values="0" Note="'+esc(fmt(g.time)+" "+groupNote(g))+'"/>\n';
     });
     funcXml+='  </Function>\n';
   }else{
     showFuncId=nid();
     var stepsXml="";
-    ms.forEach(function(m,i){
+    groups.forEach(function(g,i){
+      var m=g.markers[0];
       var sid=nid();sceneIds.push(sid);
-      funcXml+='  <Function ID="'+sid+'" Type="Scene" Name="'+esc((m.note||("Cue "+(i+1)))+" "+markerTag(m)+" "+fmt(m.time))+'">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n  </Function>\n';
+      funcXml+='  <Function ID="'+sid+'" Type="Scene" Name="'+esc((m.note||("Cue "+(i+1)))+" "+groupNote(g)+" "+fmt(g.time))+'">\n   <Speed FadeIn="0" FadeOut="0" Duration="0"/>\n  </Function>\n';
       stepsXml+='   <Step Number="'+i+'" FadeIn="0" Hold="'+holds[i]+'" FadeOut="0">'+sid+'</Step>\n';
     });
     funcXml+='  <Function ID="'+showFuncId+'" Type="Chaser" Name="'+esc(p.name)+' 打点Chaser">\n';
@@ -419,12 +465,12 @@ document.getElementById("qxwBtn").onclick=function(){
   download(safeName(p.name)+"-"+type+".qxw",buildQxw(p,type),"application/xml");
 };
 /* ---------- 小蝴蝶 FQ512 .shw 生成（逆向自 V3.3.4.0 示例文件） ---------- */
-function sceneChannels(p,m){
-  var ch=new Uint8Array(512);
+function applyMarker(p,m,ch){
   var c=colorOf(m&&m.color),e=effectOf(m&&m.effect);
   if(!c&&!e)return ch;
   var zones=normZones(p),ev=normEffectValues(p);
-  var targets=(m.zone>=1&&m.zone<=8)?[m.zone-1]:zones.map(function(z,i){return z.on?i:-1}).filter(function(i){return i>=0});
+  var zs=markerZones(m);
+  var targets=zs[0]===0?zones.map(function(z,i){return z.on?i:-1}).filter(function(i){return i>=0}):zs.map(function(z){return z-1});
   targets.forEach(function(zi){
     var z=zones[zi];if(!z)return;
     if(e&&z.fx>=1&&z.fx<=512)ch[z.fx-1]=ev[e.k];
@@ -438,13 +484,20 @@ function sceneChannels(p,m){
   });
   return ch;
 }
+function sceneChannels(p,m){return applyMarker(p,m,new Uint8Array(512))}
+/* 同时间点多标记合并为同一场景：通道叠加，后写的覆盖同通道 */
+function groupChannels(p,markers){
+  var ch=new Uint8Array(512);
+  markers.forEach(function(m){applyMarker(p,m,ch)});
+  return ch;
+}
 function buildShw(p,fadeCs){
-  var ms=sorted(p);
+  var groups=markerGroups(p);
   var scenes=[]; // {fadeCs, holdCs, ch}
-  if(ms.length&&ms[0].time>0.05)scenes.push({fadeCs:0,holdCs:Math.round(ms[0].time*100),ch:new Uint8Array(512)});
-  ms.forEach(function(m,i){
-    var hold=i<ms.length-1?ms[i+1].time-m.time:5;
-    scenes.push({fadeCs:fadeCs,holdCs:Math.max(0,Math.round(hold*100)),ch:sceneChannels(p,m)});
+  if(groups.length&&groups[0].time>0.05)scenes.push({fadeCs:0,holdCs:Math.round(groups[0].time*100),ch:new Uint8Array(512)});
+  groups.forEach(function(g,i){
+    var hold=i<groups.length-1?groups[i+1].time-g.time:5;
+    scenes.push({fadeCs:fadeCs,holdCs:Math.max(0,Math.round(hold*100)),ch:groupChannels(p,g.markers)});
   });
   var cnt=scenes.length;
   var recLens=scenes.map(function(s){
