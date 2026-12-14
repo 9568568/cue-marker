@@ -99,7 +99,7 @@ label{color:#bbb;font-size:14px}
   <div class="card">
     <button class="foldHead" id="zoneFoldBtn" onclick="toggleFold('zoneFoldBody',this)">分区通道映射<span class="arrow">▶</span></button>
     <div id="zoneFoldBody" class="hidden">
-    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占4通道（RGB+效果），分区1–8起始通道 1/5/9/13/17/21/25/29，效果通道在 RGB 后一通道（起始+3）。灯具不同就改起始通道和顺序，填 0 表示不写效果。</p>
+    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占4通道（RGB+效果），分区1–16起始通道 1/5/9/13/17/21/25/29/33/37/41/45/49/53/57/61，效果通道在 RGB 后一通道（起始+3）。灯具不同就改起始通道和顺序，填 0 表示不写效果。</p>
     <div id="zoneSettings"></div>
     </div>
     <button class="foldHead" id="effectFoldBtn" style="margin-top:8px" onclick="toggleFold('effectFoldBody',this)">效果值映射<span class="arrow">▶</span></button>
@@ -210,13 +210,13 @@ function zoneName(z){return !z?"全部":"分区"+z}
 /* 分区多选：m.zones=[1,3] 表示分区1+3，[0] 表示全部；旧数据单分区 m.zone 读入转单元素列表 */
 function markerZones(m){
   if(m&&Array.isArray(m.zones)&&m.zones.length){
-    var zs=m.zones.map(function(z){return parseInt(z,10)}).filter(function(z){return z>=0&&z<=8});
+    var zs=m.zones.map(function(z){return parseInt(z,10)}).filter(function(z){return z>=0&&z<=16});
     if(zs.indexOf(0)>=0)return[0];
     zs=zs.filter(function(z,i){return zs.indexOf(z)===i}).sort(function(a,b){return a-b});
     if(zs.length)return zs;
   }
   var z=m?parseInt(m.zone,10):0;
-  return (z>=1&&z<=8)?[z]:[0];
+  return (z>=1&&z<=16)?[z]:[0];
 }
 function setMarkerZones(m,zs){m.zones=markerZones({zones:zs});m.zone=m.zones.length===1?m.zones[0]:-1}
 function zonesLabel(m){var zs=markerZones(m);return zs[0]===0?"全部":"分区"+zs.join("+")}
@@ -231,13 +231,16 @@ function markerGroups(p){
   });
   return groups;
 }
-function defaultZones(){var z=[];for(var i=0;i<8;i++)z.push({on:i<4,start:1+i*4,order:"RGB",fx:4+i*4,cc:1+i*4});return z}
+function defaultZones(){var z=[];for(var i=0;i<16;i++)z.push({on:true,start:1+i*4,order:"RGB",fx:4+i*4,cc:1+i*4});return z}
 function normZones(p){
-  if(!Array.isArray(p.zones)||p.zones.length!==8)p.zones=defaultZones();
+  if(!Array.isArray(p.zones))p.zones=defaultZones();
+  if(p.zones.length===8)p.zones.forEach(function(z,i){if(i>=4&&z&&parseInt(z.start,10)===1+i*4)z.on=true});
+  while(p.zones.length<16){var i=p.zones.length;p.zones.push({on:true,start:1+i*4,order:"RGB",fx:4+i*4,cc:1+i*4})}
+  if(p.zones.length>16)p.zones=p.zones.slice(0,16);
   var isOldDefault=p.zones.every(function(z,i){return z&&parseInt(z.start,10)===1+i*3&&(z.fx==null||parseInt(z.fx,10)===4+i*3)&&(!z.order||z.order==="RGB")});
   if(isOldDefault)p.zones.forEach(function(z,i){z.start=1+i*4;z.fx=4+i*4});
   p.zones.forEach(function(z,i){
-    if(typeof z.on!=="boolean")z.on=i<4;
+    if(typeof z.on!=="boolean")z.on=true;
     z.start=Math.min(510,Math.max(1,parseInt(z.start,10)||(1+i*4)));
     if(["RGB","RBG","GRB","GBR","BRG","BGR"].indexOf(z.order)<0)z.order="RGB";
     if(z.fx==null)z.fx=z.start+3;
@@ -472,7 +475,7 @@ function renderMarkers(){
     var zbtn=document.createElement("button");zbtn.className="zoneSel";zbtn.textContent=zonesLabel(m)+" ▾";
     var zpanel=document.createElement("div");zpanel.className="zonePanel hidden";
     var curZs=markerZones(m);
-    for(var zi=0;zi<=8;zi++)(function(zi){
+    for(var zi=0;zi<=16;zi++)(function(zi){
       var chip=document.createElement("button");
       chip.className="zchip"+(curZs.indexOf(zi)>=0?" sel":"");
       chip.textContent=zi===0?"全部":"分区"+zi;
