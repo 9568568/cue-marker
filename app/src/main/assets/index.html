@@ -62,7 +62,7 @@ label{color:#bbb;font-size:14px}
 <body>
 <div id="listView">
   <header><h1>🎯 打点标记</h1></header>
-  <p class="small" style="margin:0 12px 8px">v23（3.2） · 作者邮箱：9568568@gmail.com</p>
+  <p class="small" style="margin:0 12px 8px">v24（3.3） · 作者邮箱：9568568@gmail.com</p>
   <div class="card">
     <div class="row"><input type="text" id="newName" class="grow" placeholder="歌名，如：开场曲"><button class="primary" id="newBtn">新建</button></div>
   </div>
@@ -122,6 +122,8 @@ label{color:#bbb;font-size:14px}
       <button id="copyBtn">复制清单</button>
       <button id="txtBtn">下载 TXT</button>
       <button id="csvBtn">下载 CSV</button>
+      <button id="importBtn">导入 TXT/CSV</button>
+      <input type="file" id="importFile" accept=".txt,.csv,text/plain,text/csv" class="hidden">
     </div>
     <hr style="border-color:#333;margin:16px 0">
     <label>QLC+ 导出类型：
@@ -534,6 +536,63 @@ document.getElementById("copyBtn").onclick=function(){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback()})}
   else fallback();
   function fallback(){var ta=document.getElementById("exportText");ta.select();try{document.execCommand("copy");done()}catch(e){alert("复制失败，请长按文本手动复制")}}
+};
+
+/* ---------- TXT/CSV 导入（解析本软件导出格式，也兼容“时间 备注”简表） ---------- */
+function splitCsvLine(line){
+  var out=[],cur="",q=false;
+  for(var i=0;i<line.length;i++){var ch=line[i];
+    if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===","){out.push(cur);cur=""}
+    else cur+=ch;
+  }
+  out.push(cur);return out;
+}
+function parseImport(text){
+  var lines=String(text||"").replace(/^\ufeff/,"").split(/\r?\n/);
+  var markers=[],skipped=0;
+  lines.forEach(function(line){
+    if(!line.trim())return;
+    var cols=line.indexOf("\t")>=0?line.split("\t"):(line.indexOf(",")>=0?splitCsvLine(line):line.trim().split(/\s+/));
+    cols=cols.map(function(x){return String(x).trim()});
+    if(cols.join("").indexOf("序号")>=0&&cols.join("").indexOf("时间")>=0)return; /* 表头 */
+    var time=null,note="",color="",effect="",zones=[0];
+    if(cols.length>=3&&parseTimeInput(cols[1])!==null&&/^\d+(\.\d+)?s?$/.test(cols[2])){
+      /* 本软件导出：序号 时间 秒数 颜色 颜色模式 颜色数值 效果 分区 备注 */
+      time=parseTimeInput(cols[1]);
+      var c=COLORS.find(function(x){return x.n===cols[3]});if(c)color=c.k;
+      var e=EFFECTS.find(function(x){return x.n===cols[6]});if(e)effect=e.k;
+      var zm=String(cols[7]||"").match(/\d+/g);
+      if(zm&&String(cols[7]).indexOf("全部")<0)zones=zm.map(Number).filter(function(z){return z>=1&&z<=16});
+      if(!zones.length)zones=[0];
+      note=cols.slice(8).join(" ");
+    }else{
+      /* 简表：首列时间，其余作备注；也扫颜色/效果/分区关键词 */
+      time=parseTimeInput(cols[0].replace(/s$/,""));
+      if(time===null){skipped++;return}
+      note=cols.slice(1).join(" ");
+      var c2=COLORS.find(function(x){return note.indexOf(x.n)>=0});if(c2)color=c2.k;
+      var e2=EFFECTS.find(function(x){return note.indexOf(x.n)>=0});if(e2)effect=e2.k;
+    }
+    if(time===null){skipped++;return}
+    markers.push({time:time,note:note,color:color,zone:zones.length===1?zones[0]:-1,zones:zones,effect:effect});
+  });
+  return{markers:markers,skipped:skipped};
+}
+document.getElementById("importBtn").onclick=function(){document.getElementById("importFile").click()};
+document.getElementById("importFile").onchange=function(){
+  var f=this.files&&this.files[0];this.value="";if(!f)return;
+  var p=cur();if(!p)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    var r=parseImport(reader.result);
+    if(!r.markers.length){alert("没解析出打点，请确认文件是本软件导出的 TXT/CSV，或每行“时间 备注”");return}
+    r.markers.forEach(function(m){p.markers.push(m)});
+    save();renderMarkers();updateExport();
+    alert("已导入 "+r.markers.length+" 个打点到当前项目"+(r.skipped?"，跳过 "+r.skipped+" 行":""));
+  };
+  reader.readAsText(f,"UTF-8");
 };
 document.getElementById("txtBtn").onclick=function(){var p=cur();updateExport();download(exportFileName(p,".txt"),document.getElementById("exportText").value)};
 document.getElementById("csvBtn").onclick=function(){
