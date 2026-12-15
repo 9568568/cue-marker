@@ -654,7 +654,7 @@ function buildShw(p,fadeCs){
   scenes.forEach(function(s,i){
     dv.setUint32(17+4*i,off,true);
     dv.setUint16(off,0,true);dv.setUint16(off+2,i+1,true);
-    dv.setUint16(off+4,s.fadeCs,true);dv.setUint16(off+6,s.holdCs,true);
+    dv.setUint16(off+4,s.holdCs,true);dv.setUint16(off+6,s.fadeCs,true);/* 实测字段序:停留在前,渐变在后 */
     dv.setUint16(off+8,201+i,true);
     dv.setUint16(off+10,s.lit,true);dv.setUint16(off+12,1,true);
     buf.set(s.ch.subarray(0,s.lit),off+14);
