@@ -62,7 +62,7 @@ label{color:#bbb;font-size:14px}
 <body>
 <div id="listView">
   <header><h1>🎯 打点标记</h1></header>
-  <p class="small" style="margin:0 12px 8px">v22（3.1） · 作者邮箱：9568568@gmail.com</p>
+  <p class="small" style="margin:0 12px 8px">v23（3.2） · 作者邮箱：9568568@gmail.com</p>
   <div class="card">
     <div class="row"><input type="text" id="newName" class="grow" placeholder="歌名，如：开场曲"><button class="primary" id="newBtn">新建</button></div>
   </div>
@@ -644,7 +644,8 @@ function buildShw(p,fadeCs){
   var recLens=scenes.map(function(s){
     var hi=0;for(var i=511;i>=0;i--){if(s.ch[i]){hi=i+1;break}}
     s.lit=Math.max(33,hi);
-    return 10+4+s.lit+(s.lit<512?5:0);
+    /* 通道数据按33字节分块(样本实测),每块[u16块长][u16 1][数据] */
+    return 10+4*Math.ceil(s.lit/33)+s.lit+(s.lit<512?5:0);
   });
   var total=17+4*cnt+recLens.reduce(function(a,b){return a+b},0);
   var buf=new Uint8Array(total);
@@ -657,10 +658,14 @@ function buildShw(p,fadeCs){
     dv.setUint16(off,0,true);dv.setUint16(off+2,i+1,true);
     dv.setUint16(off+4,s.holdCs,true);dv.setUint16(off+6,s.fadeCs,true);/* 实测字段序:停留在前,渐变在后 */
     dv.setUint16(off+8,201+i,true);
-    dv.setUint16(off+10,s.lit,true);dv.setUint16(off+12,1,true);
-    buf.set(s.ch.subarray(0,s.lit),off+14);
+    var wp=off+10;
+    for(var cp=0;cp<s.lit;cp+=33){
+      var cl=Math.min(33,s.lit-cp);
+      dv.setUint16(wp,cl,true);dv.setUint16(wp+2,1,true);
+      buf.set(s.ch.subarray(cp,cp+cl),wp+4);wp+=4+cl;
+    }
     if(s.lit<512){
-      var z=512-s.lit,zo=off+14+s.lit;
+      var z=512-s.lit,zo=wp;
       dv.setUint16(zo,z,true);dv.setUint16(zo+2,z,true);buf[zo+4]=0;
     }
     off+=recLens[i];
