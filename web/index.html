@@ -62,7 +62,7 @@ label{color:#bbb;font-size:14px}
 <body>
 <div id="listView">
   <header><h1>🎯 打点标记</h1></header>
-  <p class="small" style="margin:0 12px 8px">v24（3.3） · 作者邮箱：9568568@gmail.com</p>
+  <p class="small" style="margin:0 12px 8px">v25（3.4） · 作者邮箱：9568568@gmail.com</p>
   <div class="card">
     <div class="row"><input type="text" id="newName" class="grow" placeholder="歌名，如：开场曲"><button class="primary" id="newBtn">新建</button></div>
   </div>
@@ -100,7 +100,7 @@ label{color:#bbb;font-size:14px}
   <div class="card">
     <button class="foldHead" id="zoneFoldBtn" onclick="toggleFold('zoneFoldBody',this)">分区通道映射<span class="arrow">▶</span></button>
     <div id="zoneFoldBody" class="hidden">
-    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占4通道（RGB+效果），分区1–16起始通道 1/5/9/13/17/21/25/29/33/37/41/45/49/53/57/61，效果通道在 RGB 后一通道（起始+3）。灯具不同就改起始通道和顺序，填 0 表示不写效果。</p>
+    <p class="small">导出 .shw 时按此映射把标记颜色写进 DMX 通道。默认每分区占4通道（效果+RGB），分区1–16起始通道 1/5/9/13/17/21/25/29/33/37/41/45/49/53/57/61，起始通道是效果通道，RGB 在其后三通道（起始+1/+2/+3）。灯具不同就改起始通道、顺序和效果通道，效果通道填 0 表示不写效果。</p>
     <div id="zoneSettings"></div>
     </div>
     <button class="foldHead" id="effectFoldBtn" style="margin-top:8px" onclick="toggleFold('effectFoldBody',this)">效果值映射<span class="arrow">▶</span></button>
@@ -234,21 +234,23 @@ function markerGroups(p){
   });
   return groups;
 }
-function defaultZones(){var z=[];for(var i=0;i<16;i++)z.push({on:true,start:1+i*4,order:"RGB",fx:4+i*4,cc:1+i*4});return z}
+function defaultZones(){var z=[];for(var i=0;i<16;i++)z.push({on:true,start:1+i*4,order:"RGB",fx:1+i*4,cc:2+i*4});return z}
 function normZones(p){
   if(!Array.isArray(p.zones))p.zones=defaultZones();
   if(p.zones.length===8)p.zones.forEach(function(z,i){if(i>=4&&z&&parseInt(z.start,10)===1+i*4)z.on=true});
-  while(p.zones.length<16){var i=p.zones.length;p.zones.push({on:true,start:1+i*4,order:"RGB",fx:4+i*4,cc:1+i*4})}
+  while(p.zones.length<16){var i=p.zones.length;p.zones.push({on:true,start:1+i*4,order:"RGB",fx:1+i*4,cc:2+i*4})}
   if(p.zones.length>16)p.zones=p.zones.slice(0,16);
   var isOldDefault=p.zones.every(function(z,i){return z&&parseInt(z.start,10)===1+i*3&&(z.fx==null||parseInt(z.fx,10)===4+i*3)&&(!z.order||z.order==="RGB")});
-  if(isOldDefault)p.zones.forEach(function(z,i){z.start=1+i*4;z.fx=4+i*4});
+  if(isOldDefault)p.zones.forEach(function(z,i){z.start=1+i*4;z.fx=1+i*4;z.cc=2+i*4});
+  /* v25通道顺序迁移：旧默认 效果=起始+3、颜色值通道=起始 → 效果=起始、RGB=起始+1..+3、颜色值通道=起始+1；自定义效果/颜色通道不覆盖 */
+  if(p.channelLayout!=="fx-rgb"){p.zones.forEach(function(z){if(z&&parseInt(z.fx,10)===parseInt(z.start,10)+3)z.fx=parseInt(z.start,10);if(z&&(z.cc==null||parseInt(z.cc,10)===parseInt(z.start,10)))z.cc=parseInt(z.start,10)+1});p.channelLayout="fx-rgb"}
   p.zones.forEach(function(z,i){
     if(typeof z.on!=="boolean")z.on=true;
     z.start=Math.min(510,Math.max(1,parseInt(z.start,10)||(1+i*4)));
     if(["RGB","RBG","GRB","GBR","BRG","BGR"].indexOf(z.order)<0)z.order="RGB";
-    if(z.fx==null)z.fx=z.start+3;
+    if(z.fx==null)z.fx=z.start;
     z.fx=Math.min(512,Math.max(0,parseInt(z.fx,10)||0));
-    if(z.cc==null)z.cc=z.start;
+    if(z.cc==null)z.cc=z.start+1;
     z.cc=Math.min(512,Math.max(0,parseInt(z.cc,10)||0));
   });
   return p.zones;
@@ -678,7 +680,7 @@ function applyMarker(p,m,ch,written){
     for(var j=0;j<3;j++){
       var comp=z.order[j]; // R/G/B
       var val=c.rgb[comp==="R"?0:comp==="G"?1:2];
-      var idx=(z.start-1)+j;
+      var idx=z.start+j; /* RGB在效果通道之后:起始+1..+3 */
       if(idx>=0&&idx<512){ch[idx]=val;if(written)written[idx]=1}
     }
   });
