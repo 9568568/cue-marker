@@ -62,7 +62,7 @@ label{color:#bbb;font-size:14px}
 <body>
 <div id="listView">
   <header><h1>🎯 打点标记</h1></header>
-  <p class="small" style="margin:0 12px 8px">v27（3.6） · 作者邮箱：9568568@gmail.com</p>
+  <p class="small" style="margin:0 12px 8px">v28（3.7） · 作者邮箱：9568568@gmail.com</p>
   <div class="card">
     <div class="row"><input type="text" id="newName" class="grow" placeholder="歌名，如：开场曲"><button class="primary" id="newBtn">新建</button></div>
   </div>
@@ -110,8 +110,8 @@ label{color:#bbb;font-size:14px}
     </div>
     <button class="foldHead" id="colorFoldBtn" style="margin-top:8px" onclick="toggleFold('colorFoldBody',this)">颜色值映射<span class="arrow">▶</span></button>
     <div id="colorFoldBody" class="hidden">
-    <p class="small">颜色模式二选一：RGB模式按分区通道映射把颜色的RGB三通道值写进.shw/.qxw和清单；颜色值模式只往每分区的「颜色通道」写一个数值（适合单通道数值分段选色的发射器），RGB三通道不写，效果通道照常，.qxw与TXT/CSV同步跟随。⚠️ 下面的颜色数值是按面板顺序的占位分段中值，扫值实测后按真实变化点回填。</p>
-    <div class="erow"><span>颜色模式</span><select id="colorModeSel"><option value="rgb">RGB模式</option><option value="value">颜色值模式</option></select></div>
+    <p class="small">厂商通道表已确认是RGB混色，固定RGB模式：每分区效果通道+RGB三通道全写。旧的颜色值模式已停用（只写一个颜色通道会导致GB没值），旧项目自动按RGB导出。</p>
+    <div class="erow"><span>颜色模式</span><select id="colorModeSel"><option value="rgb">RGB模式（厂商表确认，已固定）</option></select></div>
     <div id="colorSettings"></div>
     </div>
   </div>
@@ -213,7 +213,7 @@ function normColorValues(p){
   });
   return p.colorValues;
 }
-function colorModeOf(p){return p&&p.colorMode==="value"?"value":"rgb"}
+function colorModeOf(p){if(p)p.colorMode="rgb";return "rgb"} /* 厂商表确认RGB混色，颜色值模式停用：旧项目存的颜色值模式一律按RGB导出，避免GB通道没值 */
 function zoneName(z){return !z?"全部":"分区"+z}
 /* 分区多选：m.zones=[1,3] 表示分区1+3，[0] 表示全部；旧数据单分区 m.zone 读入转单元素列表 */
 function markerZones(m){
